@@ -803,14 +803,14 @@
       if (md.length) f.destination = [...new Set(md)].join(' / ') + (unc ? ' (מתלבט)' : '');
       else if (unc) f.destination = 'טרם נבחר — פתוח להמלצות';
       const c1 = t.match(/זוג\s*\+\s*(\d+)\s*(ילדים|ילדות)?/);
-      const c2 = t.match(/(\d+)\s*(חברים|אנשים|נפשות|מבוגרים)/);
+      const c2 = t.match(/(\d+)\s*(חברים|אנשים|נפשות|מבוגרים)(?:\s*(?:\+|ו[- ]?)\s*\d+\s*(?:ילדים|ילדות|תינוקות))?/);
       if (c1) f.composition = `זוג + ${c1[1]} ילדים`; else if (c2) f.composition = c2[0]; else if (/זוג/i.test(t)) f.composition = 'זוג (2 מבוגרים)'; else if (/משפחה/i.test(t)) f.composition = 'משפחה';
       const ms = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר','פסח','סוכות','חגים','קיץ','חורף'].filter(m => t.includes(m));
       const dur = t.match(/(\d+)\s*(ימים|לילות|שבועות)|שבועיים|שבוע/);
       if (ms.length || dur) f.dates = [ms.join(' / '), dur ? dur[0] : ''].filter(Boolean).join(' • ');
       const styles = [];
       if (/טבע|אגמ|הרים|נופ/i.test(t)) styles.push('טבע ונופים');
-      if (/חוף|חופים|ים|איים/i.test(t)) styles.push('חופים ובטן-גב');
+      if (/חוף|חופים|איים|(?:^|[^א-ת])[ובלמה]?ה?ים(?![א-ת])/i.test(t)) styles.push('חופים ובטן-גב');
       if (/עיר|שופינג|תרבות/i.test(t)) styles.push('עיר, תרבות ושופינג');
       if (/אוכל|קולינרי|יין/i.test(t)) styles.push('קולינריה ויין');
       if (/מפנק|בוטיק|יוקר/i.test(t)) styles.push('מפנק / בוטיק / יוקרה');
