@@ -137,16 +137,72 @@ function prepareRoads(data, area) {
     date: String(data.osm3s?.timestamp_osm_base || "").slice(0, 10),
   };
 }
-async function roadDownload(area, tx, ty, n) {
+async function readRoadFile(file, area) {
+  if (!file || file.size > 22 * 1024 * 1024)
+    throw Error("יש לבחור קובץ כבישים עד 22 מ״ב");
+  let raw = (await file.text()).trim(),
+    data;
+  if (raw.startsWith("{")) data = JSON.parse(raw);
+  else {
+    if (/<!DOCTYPE|<!ENTITY|<\?xml-stylesheet/i.test(raw))
+      throw Error("יש לטעון ייצוא OpenStreetMap תקין");
+    const xml = new DOMParser().parseFromString(raw, "application/xml");
+    if (
+      xml.documentElement.tagName !== "osm" ||
+      xml.querySelector("parsererror")
+    )
+      throw Error("קובץ OSM לא תקין");
+    const elements = [];
+    for (const item of xml.documentElement.children) {
+      const type = item.tagName;
+      if (!["way", "node", "relation"].includes(type)) continue;
+      const e = {
+        type,
+        id: Number(item.getAttribute("id")),
+        tags: Object.create(null),
+      };
+      if (type === "node") {
+        e.lat = Number(item.getAttribute("lat"));
+        e.lon = Number(item.getAttribute("lon"));
+      } else if (type === "way") e.nodes = [];
+      else e.members = [];
+      for (const attr of item.children) {
+        if (attr.tagName === "tag")
+          e.tags[attr.getAttribute("k")] = attr.getAttribute("v") || "";
+        if (attr.tagName === "nd")
+          e.nodes?.push(Number(attr.getAttribute("ref")));
+        if (attr.tagName === "member")
+          e.members?.push({
+            type: attr.getAttribute("type"),
+            role: attr.getAttribute("role"),
+            ref: Number(attr.getAttribute("ref")),
+          });
+      }
+      elements.push(e);
+    }
+    data = { elements };
+  }
+  const roads = prepareRoads(data, area);
+  roads.date = "קובץ מקומי · יש לוודא את עדכניות הנתונים";
+  if (!drivingGraph(roads, 1).edges.length)
+    throw Error("אין כבישים מתאימים בתוך המפה");
+  return roads;
+}
+
+async function roadVoice() {
   const voice = await fetch(tripAssets("drive-he.json"), {
     credentials: "omit",
   });
   if (!voice.ok) throw Error("לא ניתן להוריד את ההנחיות הקוליות");
-  const audio = await voice.json();
+  return await voice.json();
+}
+async function roadDownload(area, tx, ty, n) {
+  const audio = await roadVoice();
   async function roads() {
     // Each local ODbL extract spans a 3x3 square at zoom 14.
     const packs = [
       [8760, 6088, "rome"],
+      [8298, 5636, "paris"],
       [9774, 6649, "tel-aviv"],
       [8937, 5681, "vienna"],
     ];

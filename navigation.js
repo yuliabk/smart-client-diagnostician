@@ -84,6 +84,38 @@ function setupArea() {
     msg = $("navMsg"),
     btn = $("navFetch"),
     del = $("navForget");
+  const mapImport = document.createElement("details");
+  mapImport.innerHTML =
+    '<summary>הוספת נתוני נהיגה מקובץ OpenStreetMap</summary><p>אם שירות הכבישים לא זמין, ניתן לצרף ייצוא OSM או Overpass JSON עד 22 מ״ב לאזור שמופיע במפה. יש להשתמש בנתוני כבישים עדכניים הכוללים מגבלות תנועה. הקובץ מעובד במכשיר בלבד. לאחר הייבוא יש לשמור מחדש את התיק.</p><label>בחירת קובץ כבישים<input type="file" accept=".osm,.xml,.json"></label><p role="status"></p>';
+  root.before(mapImport);
+  const chooser = mapImport.querySelector("input"),
+    note = mapImport.querySelector("p[role]");
+  chooser.onchange = async () => {
+    const area = mapFor(owner),
+      file = chooser.files?.[0];
+    if (!file || !area || btn.disabled) return;
+    chooser.disabled = btn.disabled = del.disabled = true;
+    note.textContent = "בודקים כיסוי וכיווני נסיעה…";
+    try {
+      const roads = await readRoadFile(file, area);
+      const audio = area.audio || (await roadVoice());
+      if (c !== owner || area !== mapFor(owner) || !root.isConnected) return;
+      Object.assign(area, { roads, audio, roadError: false });
+      queueOfflineSync();
+      draw();
+      note.textContent =
+        "נתוני הנהיגה נקלטו · " +
+        roads.ways.length +
+        " מקטעי דרך. יש לשמור מחדש את התיק.";
+    } catch {
+      note.textContent =
+        "הקובץ לא נקלט. בדקו שיש נתוני כבישים תואמים למפה עד 22 מ״ב ושיש חיבור לטעינת הקול הראשונית.";
+    } finally {
+      chooser.value = "";
+      chooser.disabled = btn.disabled = del.disabled = false;
+    }
+  };
+
   function choose() {
     const a = regionCenters[city.value];
     lat.value = a?.[2] ?? "";
@@ -100,7 +132,9 @@ function setupArea() {
     stopTripNav?.();
     root.replaceChildren();
     const area = mapFor(owner);
-    del.hidden = !area;
+    mapImport.hidden = del.hidden = !area;
+    mapImport.open = !!area?.roadError;
+    note.textContent = "";
     if (area) {
       msg.textContent =
         "המפה מוכנה לצירוף · " +
@@ -108,7 +142,7 @@ function setupArea() {
         " · יש לשמור עותק מוצפן אחרי ההורדה";
       if (area.roadError)
         msg.textContent =
-          "נתוני הנהיגה לא זמינים כרגע. המפה מתאימה להליכה בלבד. נסו שוב לפני הנסיעה.";
+          "נתוני הנהיגה לא זמינים כרגע. המפה מתאימה להליכה בלבד. נסו שוב או צרפו קובץ כבישים.";
       else if (area.roads) msg.textContent += " · כולל ניווט ברכב וקול בעברית";
       stopTripNav = showNavigation(root, area);
     } else msg.textContent = "עדיין לא צורפה מפת רחובות";
