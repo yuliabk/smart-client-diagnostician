@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brichka AI — פורטל מאבחן לקוח חכם</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #ffffff;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --placeholder: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --link: #2563eb;
+      --success: #059669;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif; }
+  </style>
+  <style>
+    .soft-primary {
+      background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+      border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .soft-success {
+      background-color: color-mix(in srgb, var(--success) 14%, transparent);
+      border-color: color-mix(in srgb, var(--success) 35%, transparent);
+      color: var(--success);
+    }
+    .soft-warning {
+      background-color: color-mix(in srgb, var(--warning) 16%, transparent);
+      border-color: color-mix(in srgb, var(--warning) 38%, transparent);
+      color: var(--warning);
+    }
+    .soft-error {
+      background-color: color-mix(in srgb, var(--error) 14%, transparent);
+      border-color: color-mix(in srgb, var(--error) 35%, transparent);
+      color: var(--error);
+    }
+    .soft-muted {
+      background-color: color-mix(in srgb, var(--muted-foreground) 10%, transparent);
+      border-color: var(--card-border);
+    }
+    textarea, input, select { outline: none; }
+    textarea:focus, input:focus, select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
+    <!-- Site Top Navigation Bar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="siteLogo" alt="לוגו המשרד" class="h-12 w-auto max-w-[130px] object-contain rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-1 shrink-0" />
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 id="siteOfficeTitle" class="text-lg sm:text-xl font-bold tracking-tight">Brichka AI — מאבחן לקוח חכם</h1>
+              <span class="text-xs font-medium px-2.5 py-0.5 rounded-full border soft-success">מחובר ל-Google Workspace</span>
+            </div>
+            <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+              פורטל בירור צרכים ← בריף אחיד (אפליקציה 7 מחקר יעד / אפליקציה 3 הצעת מחיר) + שאלות השלמה + וואטסאפ
+            </p>
+          </div>
+        </div>
+
+        <!-- Enter-once Advisor Pill -->
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <div id="agentDisplay" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded-lg border soft-primary text-xs">
+            <span class="text-[var(--muted-foreground)]">יועץ/ת:</span>
+            <strong id="agentDisplayName" class="text-[var(--primary)]"></strong>
+            <button id="btnEditAgent" type="button" class="mr-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline">שנה</button>
+          </div>
+          <div id="agentEditor" class="flex items-center gap-1.5">
+            <input id="agentNameInput" type="text" placeholder="שם היועץ/ת" class="w-36 text-xs bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5" />
+            <button id="btnSaveAgent" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">שמור</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main 4-Page Site Navigation -->
+      <nav class="flex overflow-x-auto whitespace-nowrap gap-1.5 pt-2 border-t border-[var(--card-border)]">
+        <button type="button" data-page="diagnostician" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
+          1. מאבחן לקוח (טופס + הזנה ידנית)
+        </button>
+        <button type="button" data-page="client-form" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
+          2. שאלון לקוח (Google Form חי)
+        </button>
+        <button type="button" data-page="hub" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
+          3. לוח פניות, גיליון וקבצי משרד
+        </button>
+        <button type="button" data-page="settings" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
+          4. הגדרות משרד (אוניברסלי)
+        </button>
+      </nav>
+    </header>
+
+    <!-- ==================== PAGE 1: DIAGNOSTICIAN WORKSPACE ==================== -->
+    <main id="page-diagnostician" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+      <!-- Right Column -->
+      <section class="lg:col-span-5 space-y-4 min-w-0">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold">קליטת פניית לקוח</h2>
+            <div class="flex items-center gap-1 p-0.5 rounded-lg bg-[var(--background)] border border-[var(--card-border)]">
+              <button type="button" data-inmode="form" class="inmode-btn text-xs px-2.5 py-1 rounded-md transition">טופס ממותג</button>
+              <button type="button" data-inmode="manual" class="inmode-btn text-xs px-2.5 py-1 rounded-md transition">הזנה ידנית</button>
+            </div>
+          </div>
+
+          <!-- Branded Form Mode -->
+          <form id="panel-inmode-form" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="space-y-1 block">
+                <span class="text-xs text-[var(--muted-foreground)]">שם מלא *</span>
+                <input id="bfName" type="text" required placeholder="שם הלקוח" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+              </label>
+              <label class="space-y-1 block">
+                <span class="text-xs text-[var(--muted-foreground)]">טלפון לוואטסאפ *</span>
+                <input id="bfPhone" type="tel" dir="ltr" required placeholder="050-1234567" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)] text-right" />
+              </label>
+              <label class="space-y-1 block">
+                <span class="text-xs text-[var(--muted-foreground)]">יעד מועדף / אזור</span>
+                <input id="bfDestination" type="text" placeholder="רומא / צפון איטליה / מתלבטים" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+              </label>
+              <label class="space-y-1 block">
+                <span class="text-xs text-[var(--muted-foreground)]">הרכב נוסעים וגילאים</span>
+                <input id="bfComposition" type="text" placeholder="זוג + 2 ילדים (6, 10)" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+              </label>
+              <label class="space-y-1 block">
+                <span class="text-xs text-[var(--muted-foreground)]">תאריכים ומשך</span>
+                <input id="bfDates" type="text" placeholder="מאי 2027, 5 לילות" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+              </label>
+              <label class="space-y-1 block">
+                <span class="text-xs text-[var(--muted-foreground)]">תקציב משוער</span>
+                <input id="bfBudget" type="text" placeholder="25,000 ש״ח כולל טיסות" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+              </label>
+            </div>
+
+            <div class="space-y-1.5">
+              <span class="text-xs text-[var(--muted-foreground)] block">סגנון ואופי הטיול:</span>
+              <div id="bfStyleChips" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <label class="space-y-1 block">
+                <span class="text-xs text-[var(--muted-foreground)]">גמישות</span>
+                <select id="bfFlexibility" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]">
+                  <option value="">לא צוין</option>
+                  <option value="גמישים בתאריכים (± יומיים-שלושה)">גמישים בתאריכים (± יומיים-שלושה)</option>
+                  <option value="גמישים מאוד בתאריכים וביעד">גמישים מאוד בתאריכים וביעד</option>
+                  <option value="תאריכים קשיחים (אילוצי עבודה / חופש)">תאריכים קשיחים</option>
+                  <option value="גמישים ביעד בלבד">גמישים ביעד בלבד</option>
+                </select>
+              </label>
+              <label class="space-y-1 block">
+                <span class="text-xs text-[var(--muted-foreground)]">דגשים וצרכים מיוחדים</span>
+                <input id="bfSpecial" type="text" placeholder="כשרות, טיסה ישירה, רכב שכור..." class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+              </label>
+            </div>
+
+            <label class="space-y-1 block">
+              <span class="text-xs text-[var(--muted-foreground)]">הערות נוספות</span>
+              <textarea id="bfNotes" rows="2" placeholder="משהו נוסף שחשוב שנדע..." class="w-full text-xs rounded-lg p-2.5 bg-[var(--background)] border border-[var(--border)] resize-y"></textarea>
+            </label>
+
+            <!-- Mandatory Disclosure Box -->
+            <div class="p-3 rounded-lg border border-[var(--card-border)] bg-[var(--background)] space-y-1.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-semibold">גילוי נאות ותנאי שירות *</span>
+                <a id="bfDisclosureLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-[var(--link)] underline">
+                  צפייה בגילוי הנאות המלא ↗
+                </a>
+              </div>
+              <label class="flex items-start gap-2 text-xs cursor-pointer">
+                <input id="bfDisclosureCheck" type="checkbox" required class="mt-0.5 accent-[var(--primary)] shrink-0" />
+                <span id="bfDisclosureLabel" class="text-[var(--muted-foreground)]">קראתי ואישרתי את הגילוי הנאות ותנאי השירות של Brichka AI.</span>
+              </label>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+              <button type="submit" class="flex-1 text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+                שלח טופס ← מלא שדות והפק בריף
+              </button>
+              <button id="btnResetBrandedForm" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">אפס</button>
+            </div>
+          </form>
+
+          <!-- Manual Paste Mode -->
+          <div id="panel-inmode-manual" class="space-y-3 hidden">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs text-[var(--muted-foreground)]">הדביקו הודעת וואטסאפ, מייל או שורה מגיליון ה-Google Form:</span>
+              <span id="charCount" class="text-xs text-[var(--muted-foreground)] tabular-nums shrink-0">0 תווים</span>
+            </div>
+            <textarea id="rawInquiry" rows="6" placeholder="הדביקו כאן את פניית הלקוח..." class="w-full text-sm leading-relaxed rounded-lg p-3 bg-[var(--background)] border border-[var(--border)] resize-y"></textarea>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="clientName" type="text" placeholder="שם הלקוח (אופציונלי)" class="text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)]" />
+              <input id="clientPhone" type="tel" dir="ltr" placeholder="טלפון לוואטסאפ" class="text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)] text-right" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnAnalyze" type="button" class="flex-1 text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
+                אבחן פנייה והפק בריף
+              </button>
+              <button id="btnSaveLead" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">שמור להיסטוריה</button>
+            </div>
+            <div class="pt-2 border-t border-[var(--card-border)] flex flex-wrap gap-1.5">
+              <button type="button" data-sample="family" class="sample-btn text-xs px-2.5 py-1 rounded-md border border-[var(--card-border)] soft-muted">דוגמה: משפחה לאיטליה</button>
+              <button type="button" data-sample="couple" class="sample-btn text-xs px-2.5 py-1 rounded-md border border-[var(--card-border)] soft-muted">דוגמה: זוג ליום נישואין</button>
+              <button type="button" data-sample="kosher" class="sample-btn text-xs px-2.5 py-1 rounded-md border border-[var(--card-border)] soft-muted">דוגמה: משפחה שומרת כשרות</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Readiness & Editable Fields -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold">מיפוי צרכים ומדד בשלות</h2>
+            <span id="readinessBadge" class="text-xs font-semibold px-2.5 py-0.5 rounded-full border soft-muted">ממתין לפנייה</span>
+          </div>
+          <div class="w-full h-2 rounded-full bg-[var(--background)] border border-[var(--card-border)] overflow-hidden">
+            <div id="readinessBar" class="h-full bg-[var(--primary)] transition-all duration-300" style="width:0%"></div>
+          </div>
+          <div id="pillarChips" class="flex flex-wrap gap-1.5"></div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 border-t border-[var(--card-border)]">
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">יעד</span><input id="fDestination" type="text" class="field-input w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">הרכב</span><input id="fComposition" type="text" class="field-input w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">תאריכים ומשך</span><input id="fDates" type="text" class="field-input w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">סגנון</span><input id="fStyle" type="text" class="field-input w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">תקציב</span><input id="fBudget" type="text" class="field-input w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">גמישות</span><input id="fFlexibility" type="text" class="field-input w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+          </div>
+          <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">דגשים מיוחדים</span><input id="fSpecial" type="text" class="field-input w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+        </div>
+      </section>
+
+      <!-- Left Column -->
+      <section class="lg:col-span-7 space-y-4 min-w-0">
+        <!-- Questions -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-semibold">שאלות השלמה מדויקות (3–5 שאלות)</h2>
+            <span id="qCountBadge" class="text-xs font-medium px-2.5 py-0.5 rounded-full border soft-primary text-[var(--primary)]">0 נבחרו</span>
+          </div>
+          <div id="questionsList" class="space-y-2">
+            <div class="text-xs text-[var(--muted-foreground)] py-4 text-center border border-dashed border-[var(--card-border)] rounded-lg">
+              מלאו את הטופס או הדביקו פנייה כדי לקבל 3–5 שאלות השלמה מדויקות.
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <input id="customQuestionInput" type="text" placeholder="הוספת שאלה מותאמת אישית..." class="flex-1 text-xs rounded-lg px-3 py-1.5 bg-[var(--background)] border border-[var(--border)]" />
+            <button id="btnAddQuestion" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">+ הוסף</button>
+          </div>
+        </div>
+
+        <!-- Output Tabs -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="flex overflow-x-auto whitespace-nowrap border-b border-[var(--card-border)] px-2 pt-2 gap-1">
+            <button type="button" data-tab="whatsapp" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-t-lg border-b-2 transition">הודעה לוואטסאפ</button>
+            <button type="button" data-tab="brief" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-t-lg border-b-2 transition">בריף אחיד (אפליקציה 7 / 3)</button>
+            <button type="button" data-tab="history" class="tab-btn text-xs sm:text-sm font-medium px-3.5 py-2 rounded-t-lg border-b-2 transition">היסטוריה (<span id="historyCount">0</span>)</button>
+          </div>
+
+          <div id="panel-whatsapp" class="p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-tone="warm" class="tone-btn text-xs px-2.5 py-1 rounded-md border">חם ואישי</button>
+                <button type="button" data-tone="pro" class="tone-btn text-xs px-2.5 py-1 rounded-md border">מקצועי</button>
+                <button type="button" data-tone="short" class="tone-btn text-xs px-2.5 py-1 rounded-md border">קצר</button>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button id="btnCopyWa" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">העתק לוואטסאפ</button>
+                <a id="btnOpenWa" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3 py-1.5 rounded-lg border soft-success">פתח בוואטסאפ ↗</a>
+              </div>
+            </div>
+            <textarea id="whatsappOutput" rows="11" class="w-full text-sm leading-relaxed rounded-lg p-3 bg-[var(--background)] border border-[var(--border)] resize-y"></textarea>
+          </div>
+
+          <div id="panel-brief" class="p-4 space-y-3 hidden">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" data-brieftype="unified" class="brieftype-btn text-xs px-2.5 py-1 rounded-md border">בריף אחיד מלא</button>
+                <button type="button" data-brieftype="app7" class="brieftype-btn text-xs px-2.5 py-1 rounded-md border">אפליקציה 7 (מחקר יעד)</button>
+                <button type="button" data-brieftype="app3" class="brieftype-btn text-xs px-2.5 py-1 rounded-md border">אפליקציה 3 (הצעת מחיר)</button>
+              </div>
+              <button id="btnCopyBrief" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">העתק בריף</button>
+            </div>
+            <textarea id="briefOutput" rows="13" class="w-full text-xs sm:text-sm font-mono leading-relaxed rounded-lg p-3 bg-[var(--background)] border border-[var(--border)] resize-y"></textarea>
+          </div>
+
+          <div id="panel-history" class="p-4 space-y-3 hidden">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnExportCsv" type="button" class="text-xs font-medium px-2.5 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">ייצוא CSV (Sheets / Excel)</button>
+              <button id="btnCopySheets" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border soft-primary text-[var(--primary)]">העתק טבלה ל-Sheets</button>
+              <button id="btnExportJson" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">ייצוא JSON</button>
+              <button id="btnImportJson" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">ייבוא JSON</button>
+              <input id="importJsonFile" type="file" accept=".json,application/json" class="hidden" />
+              <button id="btnClearHistory" type="button" class="text-xs px-2.5 py-1.5 rounded-lg border soft-error mr-auto">נקה היסטוריה</button>
+            </div>
+            <div id="historyList" class="space-y-2"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== PAGE 2: LIVE GOOGLE FORM FOR CLIENTS ==================== -->
+    <section id="page-client-form" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold">שאלון בירור צרכים חי (Google Form)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">כל מילוי של הטופס מפעיל מיד את האוטומציה, ממלא את גיליון התגובות ומכין בריף והודעת וואטסאפ.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnCopyFormLink" type="button" class="text-xs font-semibold px-3 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">העתק קישור לשליחה ללקוח</button>
+          <a id="pageFormOpenBtn" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3 py-2 rounded-lg border soft-primary text-[var(--primary)]">פתח טופס בחלון חדש ↗</a>
+          <a id="pageDisclosureBtn" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">גילוי נאות PDF ↗</a>
+        </div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+        <iframe id="googleFormIframe" title="שאלון בירור צרכים" class="w-full border-0" style="height:760px;"></iframe>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: LIVE WORKSPACE HUB (SHEETS + DRIVE + DOCS) ==================== -->
+    <section id="page-hub" class="hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">גיליון פניות ובריפים (Google Sheets)</h2>
+            <span class="text-xs px-2.5 py-0.5 rounded-full border soft-success">מתעדכן בזמן אמת</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">מכיל את כל תגובות הטופס + עמודות אוטומטיות: מדד בשלות, סטטוס, 3–5 שאלות השלמה, בריף אחיד (אפליקציה 7 / 3), הודעה וקישור וואטסאפ.</p>
+          <a id="hubSheetLink" href="#" target="_blank" rel="noopener noreferrer" class="inline-block text-xs font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">פתח את גיליון התגובות ↗</a>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold">תיקיית קבצי המשרד (Google Drive)</h2>
+            <span class="text-xs px-2.5 py-0.5 rounded-full border soft-primary text-[var(--primary)]">לוגו + גילוי נאות + סקריפט</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">מרכזת את לוגו המשרד, קובץ הגילוי הנאות (PDF), הטופס, הגיליון וקבצי ההטמעה ל-Google Sites.</p>
+          <div class="flex flex-wrap gap-2">
+            <a id="hubFolderLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold px-4 py-2 rounded-lg border soft-primary text-[var(--primary)]">פתח תיקיית Drive ↗</a>
+            <a id="hubDisclosureLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">טופס גילוי נאות PDF ↗</a>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <h2 class="text-base font-bold">עריכת הטופס והעלאת קבצי משרד</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">עריכת שאלות הטופס ישירות ב-Google Forms, או פתיחת לוח הבקרה של Apps Script להעלאת קבצי משרד חדשים ל-Drive.</p>
+          <div class="flex flex-wrap gap-2">
+            <a id="hubFormEditLink" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">עריכת Google Form ↗</a>
+            <a id="hubWebAppLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden text-xs font-semibold px-3.5 py-2 rounded-lg border soft-warning">לוח העלאת קבצים (Apps Script) ↗</a>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3">
+          <h2 class="text-base font-bold">אוטומציה מתוזמנת פעילה</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">בנוסף לטריגר המיידי של הטופס (`onFormSubmit`), האוטומציה המתוזמנת סורקת כל שעה עגולה (א׳–ה׳ 09:00–18:00 שעון ישראל) את הגיליון ואת Gmail, משלימה שורות חסרות ויוצרת טיוטות.</p>
+          <span class="inline-block text-xs px-2.5 py-1 rounded-md border soft-success">סטטוס: פעילה ומחוברת לגיליון Brichka AI</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 4: UNIVERSAL OFFICE SETTINGS ==================== -->
+    <section id="page-settings" class="hidden">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold">הגדרות משרד אוניברסליות (להתאמה לכל משרד)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">ברירת המחדל מוגדרת ל-Brichka AI, וכל משרד אחר יכול להחליף שם, לוגו, גילוי נאות וקישורים בלחיצה או לייבא פרופיל JSON.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btnExportOffice" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">ייצוא פרופיל JSON</button>
+            <button id="btnImportOffice" type="button" class="text-xs px-3 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)]">ייבוא פרופיל JSON</button>
+            <input id="importOfficeFile" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">שם המשרד</span><input id="cfgOfficeName" type="text" class="w-full text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)]" /></label>
+          <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">קישור לגילוי נאות (PDF / אתר)</span><input id="cfgDisclosureUrl" type="url" dir="ltr" class="w-full text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)] text-right" /></label>
+          <label class="space-y-1 block">
+            <span class="text-xs text-[var(--muted-foreground)]">החלפת לוגו (URL או העלאת קובץ)</span>
+            <div class="flex gap-1.5">
+              <input id="cfgLogoUrl" type="url" dir="ltr" placeholder="https://..." class="flex-1 min-w-0 text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)] text-right" />
+              <button id="btnUploadLogo" type="button" class="text-xs px-2.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)] shrink-0">העלה</button>
+              <input id="logoFileInput" type="file" accept="image/*" class="hidden" />
+            </div>
+          </label>
+          <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">קישור Google Form ללקוחות</span><input id="cfgFormUrl" type="url" dir="ltr" class="w-full text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)] text-right" /></label>
+          <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">קישור לעריכת Google Form</span><input id="cfgFormEditUrl" type="url" dir="ltr" class="w-full text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)] text-right" /></label>
+          <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">קישור גיליון תגובות (Google Sheets)</span><input id="cfgSheetUrl" type="url" dir="ltr" class="w-full text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)] text-right" /></label>
+          <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">קישור תיקיית קבצי המשרד (Drive)</span><input id="cfgFolderUrl" type="url" dir="ltr" class="w-full text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)] text-right" /></label>
+          <label class="space-y-1 block sm:col-span-2"><span class="text-xs text-[var(--muted-foreground)]">קישור Apps Script Web App (להעלאת קבצי משרד ל-Drive)</span><input id="cfgWebAppUrl" type="url" dir="ltr" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs rounded-lg px-3 py-2 bg-[var(--background)] border border-[var(--border)] text-right" /></label>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button id="btnSaveOffice" type="button" class="text-xs font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">שמור הגדרות משרד</button>
+          <button id="btnResetDefaults" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">שחזר ברירת מחדל Brichka AI</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div id="toast" class="fixed bottom-4 left-4 z-50 hidden px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg"></div>
+
+  <script>
+    const DEFAULT_OFFICE = {
+      name: 'Brichka AI',
+      advisorName: 'יוליה בריצ׳קא',
+      logoData: 'data:image/png;base64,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',
+      logoUrl: '',
+      disclosureUrl: 'https://drive.google.com/file/d/1UNXHDZvclB8R_zXWiksO9bcQuZtbrcZ5/view',
+      formUrl: 'https://docs.google.com/forms/d/e/1FAIpQLScGBE5K2mda9v6K91vJlnN428xr8oKhmjcG4zFbtLgh_1f0_Q/viewform',
+      formEditUrl: 'https://docs.google.com/forms/d/14uFgTvhz5LjmHWbwUU5Vq7rjCMuV9_V91jR1KqYKwZY/edit',
+      sheetUrl: 'https://docs.google.com/spreadsheets/d/1qaDNz-8Xt0HIo3IRkCEadmMcykPBOPkPjrY5PM66nR8/edit',
+      folderUrl: 'https://drive.google.com/drive/folders/1Fel_phw-Xco46wNvtRCIGsV-1d7SayvS',
+      webAppUrl: ''
+    };
+
+    const STORAGE_OFFICE = 'brichka_portal_office_v1';
+    const STORAGE_AGENT = 'brichka_portal_agent_v1';
+    const STORAGE_HIST = 'brichka_portal_history_v1';
+
+    const FORM_STYLES = ['טבע ונופים','חופים ובטן-גב','עיר, תרבות ושופינג','קולינריה ויין','מפנק / בוטיק / יוקרה','רומנטי / זוגי','משפחתי ואטרקציות','הרפתקאות / אקסטרים','רוד-טריפ / טיול כוכב'];
+    const DESTS = ['צפון איטליה','טוסקנה','דולומיטים','איטליה','רומא','מילאנו','סיציליה','יוון','כרתים','רודוס','לפקדה','סנטוריני','אתונה','תאילנד','פוקט','קוסמוי','בנגקוק','יפן','טוקיו','קיוטו','ספרד','ברצלונה','מדריד','טנריף','פורטוגל','ליסבון','שווייץ','אוסטריה','וינה','צרפת','פריז','לונדון','אנגליה','ארה״ב','ניו יורק','קליפורניה','קוסטה ריקה','מקסיקו','מלדיביים','זנזיבר','סיישל','דובאי','גאורגיה','קפריסין','קרואטיה','סלובניה','הולנד','אמסטרדם','היער השחור','פראג','בודפשט','איסלנד','נורווגיה','לפלנד','אירופה'];
+    const SAMPLES = {
+      family: { name: 'דנה', phone: '052-8412233', text: 'היי! אנחנו זוג + 2 ילדים (בני 6 ו-10), רוצים לטוס לצפון איטליה או יוון ביולי ל-8 ימים. אוהבים שילוב של טבע, אגמים וקצת חופים, תקציב סביב 25,000 ש״ח. גמישים ביומיים-שלושה.' },
+      couple: { name: 'רועי', phone: '054-7129900', text: 'שלום, מחפשים חופשה זוגית ליום נישואין באוקטובר, משהו מפנק ורומנטי באירופה עם אוכל טוב ומלון בוטיק. אין לנו עדיין יעד סגור.' },
+      kosher: { name: 'מיכל', phone: '058-6014422', text: 'שלום, משפחה שומרת כשרות ושבת (זוג + 3 ילדים בני 4, 9, 14). חושבים על שווייץ או אוסטריה בסוכות ל-7 לילות, מעדיפים טיסה ישירה ורכב שכור. תאריכים קשיחים.' }
+    };
+
+    const state = {
+      page: 'diagnostician',
+      inputMode: 'form',
+      activeTab: 'whatsapp',
+      tone: 'warm',
+      briefType: 'unified',
+      agentName: '',
+      office: { ...DEFAULT_OFFICE },
+      fields: { destination: '', composition: '', dates: '', style: '', budget: '', flexibility: '', special: '' },
+      questions: [],
+      bfStyles: new Set(),
+      history: []
+    };
+
+    const $ = id => document.getElementById(id);
+    function showToast(msg) {
+      const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+      clearTimeout(showToast._t); showToast._t = setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    function setPage(p) {
+      state.page = p;
+      ['diagnostician','client-form','hub','settings'].forEach(id => $('page-' + id).classList.toggle('hidden', id !== p));
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.page === p;
+        btn.className = 'nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition ' + (
+          active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent' : 'border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+        );
+      });
+    }
+
+    function applyOfficeUI() {
+      const o = state.office;
+      const logoSrc = o.logoData || o.logoUrl || '';
+      if (logoSrc && !logoSrc.includes('__BRICHKA_LOGO')) {
+        $('siteLogo').src = logoSrc;
+        $('siteLogo').classList.remove('hidden');
+      } else {
+        $('siteLogo').classList.add('hidden');
+      }
+      $('siteOfficeTitle').textContent = (o.name ? o.name + ' — ' : '') + 'מאבחן לקוח חכם';
+      $('bfDisclosureLabel').textContent = `קראתי ואישרתי את הגילוי הנאות ותנאי השירות${o.name ? ' של ' + o.name : ' של המשרד'}.`;
+
+      const setHref = (id, url) => {
+        const el = $(id);
+        if (url) { el.href = url; el.classList.remove('hidden'); } else el.classList.add('hidden');
+      };
+      setHref('bfDisclosureLink', o.disclosureUrl);
+      setHref('pageFormOpenBtn', o.formUrl);
+      setHref('pageDisclosureBtn', o.disclosureUrl);
+      setHref('hubSheetLink', o.sheetUrl);
+      setHref('hubFolderLink', o.folderUrl);
+      setHref('hubDisclosureLink', o.disclosureUrl);
+      setHref('hubFormEditLink', o.formEditUrl);
+      setHref('hubWebAppLink', o.webAppUrl);
+
+      if (o.formUrl) {
+        const embedUrl = o.formUrl.includes('?') ? o.formUrl + '&embedded=true' : o.formUrl + '?embedded=true';
+        if ($('googleFormIframe').src !== embedUrl) $('googleFormIframe').src = embedUrl;
+      }
+
+      $('cfgOfficeName').value = o.name || '';
+      $('cfgDisclosureUrl').value = o.disclosureUrl || '';
+      $('cfgLogoUrl').value = o.logoUrl || '';
+      $('cfgFormUrl').value = o.formUrl || '';
+      $('cfgFormEditUrl').value = o.formEditUrl || '';
+      $('cfgSheetUrl').value = o.sheetUrl || '';
+      $('cfgFolderUrl').value = o.folderUrl || '';
+      $('cfgWebAppUrl').value = o.webAppUrl || '';
+    }
+
+    function loadOffice() {
+      try {
+        const raw = localStorage.getItem(STORAGE_OFFICE);
+        state.office = raw ? { ...DEFAULT_OFFICE, ...JSON.parse(raw) } : { ...DEFAULT_OFFICE };
+      } catch { state.office = { ...DEFAULT_OFFICE }; }
+      applyOfficeUI();
+    }
+
+    function saveOffice(feedback = true) {
+      state.office.name = $('cfgOfficeName').value.trim();
+      state.office.disclosureUrl = $('cfgDisclosureUrl').value.trim();
+      state.office.logoUrl = $('cfgLogoUrl').value.trim();
+      state.office.formUrl = $('cfgFormUrl').value.trim();
+      state.office.formEditUrl = $('cfgFormEditUrl').value.trim();
+      state.office.sheetUrl = $('cfgSheetUrl').value.trim();
+      state.office.folderUrl = $('cfgFolderUrl').value.trim();
+      state.office.webAppUrl = $('cfgWebAppUrl').value.trim();
+      try { localStorage.setItem(STORAGE_OFFICE, JSON.stringify(state.office)); } catch {}
+      applyOfficeUI(); renderOutputs();
+      if (feedback) showToast('הגדרות המשרד נשמרו!');
+    }
+
+    function renderAgentHeader(editing = false) {
+      if (state.agentName && !editing) {
+        $('agentDisplayName').textContent = state.agentName;
+        $('agentDisplay').classList.remove('hidden'); $('agentDisplay').classList.add('flex');
+        $('agentEditor').classList.add('hidden');
+      } else {
+        $('agentNameInput').value = state.agentName || '';
+        $('agentDisplay').classList.add('hidden'); $('agentDisplay').classList.remove('flex');
+        $('agentEditor').classList.remove('hidden');
+      }
+    }
+    function loadAgent() {
+      try { state.agentName = (localStorage.getItem(STORAGE_AGENT) ?? DEFAULT_OFFICE.advisorName).trim(); } catch { state.agentName = DEFAULT_OFFICE.advisorName; }
+      renderAgentHeader(false);
+    }
+    function saveAgent() {
+      state.agentName = $('agentNameInput').value.trim();
+      try { localStorage.setItem(STORAGE_AGENT, state.agentName); } catch {}
+      renderAgentHeader(false); renderOutputs();
+      showToast(state.agentName ? `שם היועץ/ת "${state.agentName}" נשמר` : 'שם היועץ/ת נוקה');
+    }
+
+    function setInputMode(m) {
+      state.inputMode = m;
+      document.querySelectorAll('.inmode-btn').forEach(btn => {
+        const active = btn.dataset.inmode === m;
+        btn.className = 'inmode-btn text-xs px-2.5 py-1 rounded-md transition ' + (active ? 'bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold' : 'text-[var(--muted-foreground)]');
+      });
+      $('panel-inmode-form').classList.toggle('hidden', m !== 'form');
+      $('panel-inmode-manual').classList.toggle('hidden', m !== 'manual');
+    }
+
+    function renderStyleChips() {
+      const box = $('bfStyleChips'); box.innerHTML = '';
+      FORM_STYLES.forEach(s => {
+        const active = state.bfStyles.has(s);
+        const btn = document.createElement('button'); btn.type = 'button';
+        btn.className = 'text-xs px-2.5 py-1 rounded-md border transition ' + (active ? 'soft-primary text-[var(--primary)] font-semibold' : 'border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)]');
+        btn.textContent = (active ? '✓ ' : '') + s;
+        btn.onclick = () => { active ? state.bfStyles.delete(s) : state.bfStyles.add(s); renderStyleChips(); };
+        box.appendChild(btn);
+      });
+    }
+
+    function parseFree(raw) {
+      const t = (raw || '').trim(), f = { destination:'', composition:'', dates:'', style:'', budget:'', flexibility:'', special:'' };
+      if (!t) return f;
+      const md = DESTS.filter(d => t.includes(d));
+      const unc = /לא סגור|אין.*יעד|מתלבט|פתוח/i.test(t);
+      if (md.length) f.destination = [...new Set(md)].join(' / ') + (unc ? ' (מתלבט)' : '');
+      else if (unc) f.destination = 'טרם נבחר — פתוח להמלצות';
+      const c1 = t.match(/זוג\s*\+\s*(\d+)\s*(ילדים|ילדות)?/);
+      const c2 = t.match(/(\d+)\s*(חברים|אנשים|נפשות|מבוגרים)/);
+      if (c1) f.composition = `זוג + ${c1[1]} ילדים`; else if (c2) f.composition = c2[0]; else if (/זוג/i.test(t)) f.composition = 'זוג (2 מבוגרים)'; else if (/משפחה/i.test(t)) f.composition = 'משפחה';
+      const ms = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר','פסח','סוכות','חגים','קיץ','חורף'].filter(m => t.includes(m));
+      const dur = t.match(/(\d+)\s*(ימים|לילות|שבועות)|שבועיים|שבוע/);
+      if (ms.length || dur) f.dates = [ms.join(' / '), dur ? dur[0] : ''].filter(Boolean).join(' • ');
+      const styles = [];
+      if (/טבע|אגמ|הרים|נופ/i.test(t)) styles.push('טבע ונופים');
+      if (/חוף|חופים|ים|איים/i.test(t)) styles.push('חופים ובטן-גב');
+      if (/עיר|שופינג|תרבות/i.test(t)) styles.push('עיר, תרבות ושופינג');
+      if (/אוכל|קולינרי|יין/i.test(t)) styles.push('קולינריה ויין');
+      if (/מפנק|בוטיק|יוקר/i.test(t)) styles.push('מפנק / בוטיק / יוקרה');
+      if (/רומנט|יום נישואין|ירח דבש/i.test(t)) styles.push('רומנטי / זוגי');
+      if (styles.length) f.style = styles.join(', ');
+      const bm = t.match(/(\d{1,3}(?:,\d{3})+|\d{4,6})\s*(ש״ח|ש"ח|שח|₪|דולר|\$|יורו|€)?/);
+      if (bm) f.budget = bm[0].trim();
+      if (/גמיש/i.test(t)) f.flexibility = 'גמישים בתאריכים'; else if (/קשיח|נעול/i.test(t)) f.flexibility = 'תאריכים קשיחים';
+      const sp = []; if (/כשר|שבת/i.test(t)) sp.push('כשרות / שמירת שבת'); if (/ישיר/i.test(t)) sp.push('טיסה ישירה'); if (/רכב/i.test(t)) sp.push('רכב שכור');
+      f.special = sp.join(' • ');
+      return f;
+    }
+
+    function genQuestions(f, raw) {
+      const q = [];
+      if (!f.composition) q.push({ p:100, category:'הרכב', text:'מה ההרכב המדויק של הנוסעים (מבוגרים/גילאי ילדים) וסידור החדרים המועדף?' });
+      if (!f.budget) q.push({ p:98, category:'תקציב', text:'מה טווח התקציב המשוער לכל החופשה, והאם הוא כולל טיסות ורכב/העברות?' });
+      else if (!/טיסות/i.test(f.budget + ' ' + raw)) q.push({ p:82, category:'תקציב', text:'האם התקציב כולל גם טיסות ורכב/העברות, או לינה ופעילויות בלבד?' });
+      if (!f.dates) q.push({ p:96, category:'תאריכים', text:'באיזה חודש או טווח תאריכים תרצו לטוס ולכמה ימים/לילות?' });
+      if (!f.destination || /פתוח|מתלבט|\//.test(f.destination)) q.push({ p:95, category:'יעד', text:'יש יעדים שכבר הייתם בהם או שפחות בא לכם, וכמה שעות טיסה מקסימליות מתאימות?' });
+      if (!f.style) q.push({ p:90, category:'סגנון', text:'מה הסגנון והקצב המועדף (טבע, חופים, עיר, קולינריה) ואיזו רמת לינה?' });
+      else q.push({ p:70, category:'לינה וקצב', text:'איזו רמת לינה תעדיפו (בוטיק, 4–5 כוכבים, דירה/וילה) והאם קצב רגוע או מלא?' });
+      if (!f.flexibility) q.push({ p:85, category:'גמישות', text:'עד כמה אתם גמישים בתאריכים (± יומיים-שלושה), והאם חובה טיסה ישירה?' });
+      if (!f.special) q.push({ p:60, category:'דגשים', text:'יש דגשים חשובים מראש (כשרות/שבת, רכב שכור, נגישות)?' });
+      q.sort((a,b) => b.p - a.p);
+      return q.slice(0,5).map((x,i) => ({ id:'q_'+i, category:x.category, text:x.text, checked: i < 4 }));
+    }
+
+    function computeReadiness(f) {
+      const pillars = [
+        { label:'יעד', ok: Boolean(f.destination && !/טרם נבחר/.test(f.destination)), partial: Boolean(f.destination) },
+        { label:'הרכב', ok: Boolean(f.composition), partial: Boolean(f.composition) },
+        { label:'תאריכים', ok: Boolean(f.dates), partial: Boolean(f.dates) },
+        { label:'סגנון', ok: Boolean(f.style), partial: Boolean(f.style) },
+        { label:'תקציב', ok: Boolean(f.budget && /\d/.test(f.budget)), partial: Boolean(f.budget) },
+        { label:'גמישות', ok: Boolean(f.flexibility), partial: Boolean(f.flexibility) }
+      ];
+      let score = 0;
+      pillars.forEach(p => { if (p.ok) score += 100/6; else if (p.partial) score += 50/6; });
+      return { score: Math.round(score), pillars };
+    }
+
+    function syncInputsFromFields() {
+      $('fDestination').value = state.fields.destination; $('fComposition').value = state.fields.composition;
+      $('fDates').value = state.fields.dates; $('fStyle').value = state.fields.style;
+      $('fBudget').value = state.fields.budget; $('fFlexibility').value = state.fields.flexibility; $('fSpecial').value = state.fields.special;
+    }
+    function syncFieldsFromInputs() {
+      state.fields = {
+        destination: $('fDestination').value.trim(), composition: $('fComposition').value.trim(),
+        dates: $('fDates').value.trim(), style: $('fStyle').value.trim(),
+        budget: $('fBudget').value.trim(), flexibility: $('fFlexibility').value.trim(), special: $('fSpecial').value.trim()
+      };
+    }
+
+    function renderReadiness() {
+      const hasAny = Object.values(state.fields).some(Boolean);
+      const { score, pillars } = computeReadiness(state.fields);
+      $('readinessBar').style.width = `${hasAny ? score : 0}%`;
+      const b = $('readinessBadge');
+      b.className = 'text-xs font-semibold px-2.5 py-0.5 rounded-full border ' + (!hasAny ? 'soft-muted' : score >= 80 ? 'soft-success' : score >= 45 ? 'soft-warning' : 'soft-error');
+      b.textContent = !hasAny ? 'ממתין לפנייה' : `${score}% • ${score >= 80 ? 'מוכן לאפליקציה 7 / 3' : 'נדרש בירור קצר'}`;
+      const chips = $('pillarChips'); chips.innerHTML = '';
+      pillars.forEach(p => {
+        const s = document.createElement('span');
+        s.className = 'text-xs px-2 py-0.5 rounded-md border ' + (p.ok ? 'soft-success' : p.partial ? 'soft-warning' : 'soft-muted text-[var(--muted-foreground)]');
+        s.textContent = (p.ok ? '✓ ' : p.partial ? '◐ ' : '○ ') + p.label;
+        chips.appendChild(s);
+      });
+    }
+
+    function renderQuestions() {
+      const box = $('questionsList');
+      $('qCountBadge').textContent = `${state.questions.filter(q => q.checked).length} נבחרו`;
+      if (!state.questions.length) {
+        box.innerHTML = '<div class="text-xs text-[var(--muted-foreground)] py-4 text-center border border-dashed border-[var(--card-border)] rounded-lg">מלאו את הטופס או הדביקו פנייה כדי לקבל 3–5 שאלות השלמה מדויקות.</div>';
+        return;
+      }
+      box.innerHTML = '';
+      state.questions.forEach((q, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-start gap-2 p-2.5 rounded-lg border border-[var(--card-border)] bg-[var(--background)]';
+        const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = q.checked; cb.className = 'mt-1 accent-[var(--primary)]';
+        cb.onchange = () => { q.checked = cb.checked; renderQuestions(); renderOutputs(); };
+        const inp = document.createElement('input'); inp.type = 'text'; inp.value = q.text; inp.className = 'flex-1 text-xs sm:text-sm bg-transparent text-[var(--foreground)]';
+        inp.oninput = () => { q.text = inp.value; renderOutputs(); };
+        const del = document.createElement('button'); del.type = 'button'; del.textContent = 'הסר'; del.className = 'text-xs text-[var(--muted-foreground)] hover:text-[var(--error)]';
+        del.onclick = () => { state.questions.splice(idx, 1); renderQuestions(); renderOutputs(); };
+        row.append(cb, inp, del); box.appendChild(row);
+      });
+    }
+
+    function renderOutputs() {
+      const f = state.fields, client = $('clientName').value.trim(), agent = state.agentName;
+      const qs = state.questions.filter(q => q.checked && q.text.trim());
+      const sum = [];
+      if (f.destination) sum.push(`• *יעד:* ${f.destination}`);
+      if (f.composition) sum.push(`• *הרכב:* ${f.composition}`);
+      if (f.dates) sum.push(`• *מועד ומשך:* ${f.dates}`);
+      if (f.style) sum.push(`• *סגנון:* ${f.style}`);
+      if (f.budget) sum.push(`• *תקציב:* ${f.budget}`);
+      if (f.flexibility) sum.push(`• *גמישות:* ${f.flexibility}`);
+      if (f.special) sum.push(`• *דגשים:* ${f.special}`);
+
+      const wa = [];
+      if (sum.length || qs.length) {
+        const of = state.office.name ? ` של ${state.office.name}` : '';
+        wa.push(state.tone === 'pro' ? `שלום${client ? ' ' + client : ''}, תודה על הפנייה.` : `היי${client ? ' ' + client : ''}! איזה כיף שפניתם לשאלון${of} ✈️`);
+        if (sum.length) wa.push('', '*סיכום קצר של מה שקיבלתי:*', ...sum);
+        if (qs.length) {
+          wa.push('', state.tone === 'short' ? '*רק כמה פרטים אחרונים:*' : 'כדי לדייק לכם הצעה ומסלול בול בשבילכם, אשמח להשלמה קצרה:');
+          qs.forEach((q,i) => wa.push(`${i+1}. ${q.text}`));
+        }
+        if (state.tone !== 'short') wa.push('', 'אפשר לענות בקצרה כאן בהודעה, ומיד נצא לדרך 🙌');
+        if (agent) wa.push(state.tone === 'pro' ? `בברכה, ${agent}` : agent);
+      }
+      $('whatsappOutput').value = wa.join('\n');
+      updateWaLink();
+
+      const { score } = computeReadiness(f);
+      const val = v => v || 'חסר — להשלמה מול הלקוח';
+      if (sum.length || qs.length) {
+        const title = state.briefType === 'app7' ? '📋 בריף קלט → אפליקציה 7 (מחקר יעד ובניית מסלול)'
+          : state.briefType === 'app3' ? '📋 בריף קלט → אפליקציה 3 (הצעת מחיר ותמחור)'
+          : `📋 בריף לקוח אחיד${state.office.name ? ' — ' + state.office.name : ''} (אפליקציה 7 / אפליקציה 3)`;
+        $('briefOutput').value = [
+          title,
+          `תאריך: ${new Date().toLocaleDateString('he-IL')} | יועץ: ${agent || 'יועץ/ת'} | לקוח: ${client || 'לא צוין'} | בשלות: ${score}%`,
+          '', `1. יעד: ${val(f.destination)}`, `2. הרכב: ${val(f.composition)}`, `3. תאריכים ומשך: ${val(f.dates)}`,
+          `4. סגנון: ${val(f.style)}`, `5. תקציב: ${val(f.budget)}`, `6. גמישות: ${val(f.flexibility)}`, `7. דגשים: ${f.special || 'לא צוינו'}`,
+          '', '--- שאלות השלמה ---', ...qs.map((q,i) => `${i+1}. [${q.category}] ${q.text}`)
+        ].join('\n');
+      } else $('briefOutput').value = '';
+    }
+
+    function updateWaLink() {
+      let p = ($('clientPhone').value || '').replace(/[^\d+]/g, '');
+      if (p.startsWith('0')) p = '972' + p.slice(1);
+      p = p.replace(/^\+/, '');
+      $('btnOpenWa').href = (p ? `https://wa.me/${p}` : 'https://wa.me/') + `?text=${encodeURIComponent($('whatsappOutput').value || '')}`;
+    }
+
+    function copyText(text, msg) {
+      if (!text.trim()) return;
+      navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => {
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(msg);
+      });
+    }
+
+    function saveCurrentLead() {
+      syncFieldsFromInputs();
+      if (!Object.values(state.fields).some(Boolean)) return;
+      const { score } = computeReadiness(state.fields);
+      state.history.unshift({
+        id: 'l_' + Date.now(), createdAt: new Date().toLocaleString('he-IL', { dateStyle: 'short', timeStyle: 'short' }),
+        clientName: $('clientName').value.trim() || 'לקוח', clientPhone: $('clientPhone').value.trim(),
+        agent: state.agentName, fields: { ...state.fields }, questions: state.questions.map(q => ({ ...q })), score
+      });
+      try { localStorage.setItem(STORAGE_HIST, JSON.stringify(state.history)); } catch {}
+      renderHistory();
+    }
+
+    function renderHistory() {
+      $('historyCount').textContent = state.history.length;
+      const box = $('historyList'); box.innerHTML = '';
+      if (!state.history.length) { box.innerHTML = '<div class="text-xs text-[var(--muted-foreground)] py-4 text-center">אין עדיין אבחונים שמורים.</div>'; return; }
+      state.history.forEach(item => {
+        const c = document.createElement('div'); c.className = 'p-3 rounded-lg border border-[var(--card-border)] bg-[var(--background)] flex flex-wrap items-center justify-between gap-2 text-xs';
+        c.innerHTML = `<div><strong>${item.clientName}</strong> • ${item.fields.destination || 'יעד פתוח'} <span class="px-2 py-0.5 rounded-full border ${item.score >= 80 ? 'soft-success' : 'soft-warning'}">${item.score}%</span></div><span class="text-[var(--muted-foreground)]">${item.createdAt}</span>`;
+        box.appendChild(c);
+      });
+    }
+
+    function setActiveTab(t) {
+      state.activeTab = t;
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const a = b.dataset.tab === t;
+        b.classList.toggle('border-[var(--primary)]', a); b.classList.toggle('text-[var(--primary)]', a);
+        b.classList.toggle('border-transparent', !a); b.classList.toggle('text-[var(--muted-foreground)]', !a);
+      });
+      ['whatsapp','brief','history'].forEach(p => $('panel-' + p).classList.toggle('hidden', p !== t));
+    }
+
+    // Wiring
+    document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => setPage(b.dataset.page));
+    document.querySelectorAll('.inmode-btn').forEach(b => b.onclick = () => setInputMode(b.dataset.inmode));
+    document.querySelectorAll('.tab-btn').forEach(b => b.onclick = () => setActiveTab(b.dataset.tab));
+    document.querySelectorAll('.tone-btn').forEach(b => b.onclick = () => { state.tone = b.dataset.tone; renderOutputs(); });
+    document.querySelectorAll('.brieftype-btn').forEach(b => b.onclick = () => { state.briefType = b.dataset.brieftype; renderOutputs(); });
+    document.querySelectorAll('.field-input').forEach(i => i.oninput = () => { syncFieldsFromInputs(); renderReadiness(); renderOutputs(); });
+    $('clientName').oninput = renderOutputs; $('clientPhone').oninput = renderOutputs;
+    $('rawInquiry').oninput = e => { $('charCount').textContent = `${e.target.value.length} תווים`; };
+    $('btnSaveAgent').onclick = saveAgent;
+    $('agentNameInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); saveAgent(); } };
+    $('btnEditAgent').onclick = () => { renderAgentHeader(true); $('agentNameInput').focus(); };
+
+    $('panel-inmode-form').onsubmit = e => {
+      e.preventDefault();
+      if (!$('bfDisclosureCheck').checked) { showToast('יש לאשר גילוי נאות'); return; }
+      $('clientName').value = $('bfName').value.trim(); $('clientPhone').value = $('bfPhone').value.trim();
+      const notes = $('bfNotes').value.trim(), fb = parseFree(notes);
+      state.fields = {
+        destination: $('bfDestination').value.trim() || fb.destination, composition: $('bfComposition').value.trim() || fb.composition,
+        dates: $('bfDates').value.trim() || fb.dates, style: Array.from(state.bfStyles).join(', ') || fb.style,
+        budget: $('bfBudget').value.trim() || fb.budget, flexibility: $('bfFlexibility').value || fb.flexibility, special: $('bfSpecial').value.trim() || fb.special
+      };
+      syncInputsFromFields(); state.questions = genQuestions(state.fields, notes);
+      renderReadiness(); renderQuestions(); renderOutputs(); saveCurrentLead();
+      showToast('הטופס אובחן — הבריף והודעת הוואטסאפ מוכנים ונשמרו!');
+    };
+    $('btnResetBrandedForm').onclick = () => { $('panel-inmode-form').reset(); state.bfStyles.clear(); renderStyleChips(); };
+
+    $('btnAnalyze').onclick = () => {
+      const raw = $('rawInquiry').value.trim(); if (!raw) { showToast('הדבק פנייה קודם'); return; }
+      state.fields = parseFree(raw); syncInputsFromFields();
+      state.questions = genQuestions(state.fields, raw);
+      renderReadiness(); renderQuestions(); renderOutputs(); showToast('הפנייה אובחנה!');
+    };
+    $('btnSaveLead').onclick = () => { saveCurrentLead(); showToast('נשמר בהיסטוריה'); };
+    document.querySelectorAll('.sample-btn').forEach(b => b.onclick = () => {
+      const s = SAMPLES[b.dataset.sample]; $('clientName').value = s.name; $('clientPhone').value = s.phone;
+      $('rawInquiry').value = s.text; $('charCount').textContent = `${s.text.length} תווים`; $('btnAnalyze').click();
+    });
+    $('btnAddQuestion').onclick = () => {
+      const v = $('customQuestionInput').value.trim(); if (!v) return;
+      state.questions.push({ id:'q_'+Date.now(), category:'מותאם', text:v, checked:true });
+      $('customQuestionInput').value = ''; renderQuestions(); renderOutputs();
+    };
+    $('btnCopyWa').onclick = () => copyText($('whatsappOutput').value, 'הודעת הוואטסאפ הועתקה!');
+    $('btnCopyBrief').onclick = () => copyText($('briefOutput').value, 'הבריף הועתק!');
+    $('btnCopyFormLink').onclick = () => copyText(state.office.formUrl, 'קישור השאלון הועתק לשליחה ללקוח!');
+    $('whatsappOutput').oninput = updateWaLink;
+
+    $('btnExportCsv').onclick = () => {
+      if (!state.history.length) return showToast('אין נתונים לייצוא');
+      const hdr = ['תאריך','יועץ','לקוח','טלפון','בשלות %','יעד','הרכב','תאריכים','סגנון','תקציב','גמישות','דגשים'];
+      const esc = v => `"${String(v||'').replace(/"/g,'""')}"`;
+      const rows = state.history.map(i => [i.createdAt, i.agent, i.clientName, i.clientPhone, i.score, i.fields.destination, i.fields.composition, i.fields.dates, i.fields.style, i.fields.budget, i.fields.flexibility, i.fields.special]);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + [hdr.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n')], { type:'text/csv;charset=utf-8;' })); a.download = 'client-diagnoses.csv'; a.click();
+    };
+    $('btnCopySheets').onclick = () => {
+      if (!state.history.length) return showToast('אין נתונים להעתקה');
+      copyText(state.history.map(i => [i.createdAt, i.agent, i.clientName, i.clientPhone, i.score+'%', i.fields.destination, i.fields.composition, i.fields.dates, i.fields.style, i.fields.budget, i.fields.flexibility, i.fields.special].join('\t')).join('\n'), 'הועתק להדבקה ב-Google Sheets!');
+    };
+    $('btnExportJson').onclick = () => {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ items: state.history }, null, 2)], { type:'application/json' })); a.download = 'diagnoses-backup.json'; a.click();
+    };
+    $('btnImportJson').onclick = () => $('importJsonFile').click();
+    $('importJsonFile').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(String(r.result||'{}')); state.history = [...(d.items||d), ...state.history]; localStorage.setItem(STORAGE_HIST, JSON.stringify(state.history)); renderHistory(); showToast('הגיבוי יובא'); } catch { showToast('קובץ לא תקין'); } }; r.readAsText(f); e.target.value = '';
+    };
+    $('btnClearHistory').onclick = () => { state.history = []; localStorage.removeItem(STORAGE_HIST); renderHistory(); showToast('ההיסטוריה נוקתה'); };
+
+    $('btnSaveOffice').onclick = () => saveOffice(true);
+    $('btnResetDefaults').onclick = () => { localStorage.removeItem(STORAGE_OFFICE); state.office = { ...DEFAULT_OFFICE }; applyOfficeUI(); renderOutputs(); showToast('שוחזרה ברירת מחדל Brichka AI'); };
+    $('btnUploadLogo').onclick = () => $('logoFileInput').click();
+    $('logoFileInput').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader(); r.onload = () => { state.office.logoData = String(r.result||''); saveOffice(false); showToast('לוגו חדש הועלה ונשמר'); }; r.readAsDataURL(f); e.target.value = '';
+    };
+    $('btnExportOffice').onclick = () => {
+      saveOffice(false);
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ office: state.office }, null, 2)], { type:'application/json' })); a.download = 'office-profile.json'; a.click();
+    };
+    $('btnImportOffice').onclick = () => $('importOfficeFile').click();
+    $('importOfficeFile').onchange = e => {
+      const f = e.target.files[0]; if (!f) return;
+      const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(String(r.result||'{}')); state.office = { ...DEFAULT_OFFICE, ...(d.office||d) }; saveOffice(false); showToast('פרופיל המשרד יובא'); } catch { showToast('קובץ לא תקין'); } }; r.readAsText(f); e.target.value = '';
+    };
+
+    // Init
+    try { state.history = JSON.parse(localStorage.getItem(STORAGE_HIST) || '[]'); } catch {}
+    loadAgent(); loadOffice(); renderStyleChips(); setPage('diagnostician'); setInputMode('form'); setActiveTab('whatsapp'); renderReadiness(); renderHistory();
+  </script>
+</body>
+</html>
