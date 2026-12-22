@@ -1,0 +1,50 @@
+const id = "brichka-shell-v2.0.1",
+  files = [
+    "./",
+    "./index.html",
+    "./brand.png",
+    "./icon192.png",
+    "./icon512.png",
+    "./hub.css",
+    "./hub.js",
+    "./tools.js",
+    "./actions.js",
+    "./cloud.js",
+    "./language.js",
+    "./manifest.webmanifest",
+  ];
+const root = self.registration.scope;
+self.addEventListener("install", (ev) =>
+  ev.waitUntil(
+    caches
+      .open(id)
+      .then((c) => c.addAll(files))
+      .then(() => self.skipWaiting()),
+  ),
+);
+self.addEventListener("activate", (ev) =>
+  ev.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith("brichka-shell-") && k !== id)
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  ),
+);
+self.addEventListener("fetch", (ev) => {
+  const req = ev.request;
+  const file = files.find(
+    (f) => new URL(f, root).href === req.url.split("?")[0],
+  );
+  if (req.method !== "GET" || !file) return;
+  ev.respondWith(
+    fetch(req).catch(() =>
+      caches.open(id).then((c) => c.match(new URL(file, root).href)),
+    ),
+  );
+});

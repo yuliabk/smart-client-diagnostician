@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Brichka AI | TRAVEL HUB</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <meta name="theme-color" content="#132240"><link rel="stylesheet" href="hub.css"><link rel="icon" href="brand.png"><link rel="manifest" href="manifest.webmanifest">
   <style>
     :root {
       --background: #f8fafc;
@@ -56,8 +56,8 @@
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
-  <div class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
-    <!-- Site Top Navigation Bar -->
+  <aside id="rail"></aside><div id="shade" hidden></div><div id="desk" class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
+    <div class="strip" id="top"></div><div id="tabs"></div><div id="titlebar"></div><div id="extra"></div>
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
@@ -65,7 +65,7 @@
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
               <h1 id="siteOfficeTitle" dir="ltr" class="text-lg sm:text-xl font-bold tracking-tight">Brichka AI | TRAVEL HUB</h1>
-              <span class="text-xs font-medium px-2.5 py-0.5 rounded-full border soft-success">מחובר ל-Google Workspace</span>
+              <span class="text-xs font-medium px-2.5 py-0.5 rounded-full border soft-success">Google Workspace</span>
             </div>
             <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
               כלי עבודה לסוכני נסיעות | אבחון לקוחות, מחקר יעדים, הצעות מחיר, יומן וגבייה
@@ -192,7 +192,7 @@
 
             <div class="flex flex-wrap gap-2">
               <button type="submit" class="flex-1 text-xs sm:text-sm font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition">
-                שלח טופס ← מלא שדות והפק בריף
+                אבחון ושמירת בריף בתיק
               </button>
               <button id="btnResetBrandedForm" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">אפס</button>
             </div>
@@ -398,7 +398,7 @@
             </div>
             <button id="btnCloseMaEmbed" type="button" class="text-xs px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">סגור תצוגה ✕</button>
           </div>
-          <iframe id="maEmbedFrame" title="מיני-אפ מוטמע" class="w-full border-0" style="height:680px;"></iframe>
+          <iframe sandbox="allow-scripts allow-forms allow-popups" id="maEmbedFrame" title="מיני-אפ מוטמע" class="w-full border-0" style="height:680px;"></iframe>
         </div>
 
         <div id="maCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
@@ -528,7 +528,7 @@
         </div>
       </div>
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
-        <iframe id="googleFormIframe" title="שאלון בירור צרכים" class="w-full border-0" style="height:760px;"></iframe>
+        <iframe loading="lazy" referrerpolicy="no-referrer" id="googleFormIframe" title="שאלון בירור צרכים" class="w-full border-0" style="height:760px;"></iframe>
       </div>
     </section>
 
@@ -614,9 +614,11 @@
     </section>
   </div>
 
-  <div id="toast" class="fixed bottom-4 left-4 z-50 hidden px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg"></div>
+  <div id="tail"></div><div id="toast" class="fixed bottom-4 left-4 z-50 hidden px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg"></div>
 
   <script>
+    let isolated = false;
+    const hubStorage={getItem:k=>isolated?null:localStorage.getItem(k),setItem:(k,v)=>{if(!isolated)localStorage.setItem(k,v)},removeItem:k=>{if(!isolated)localStorage.removeItem(k)}};
     const DEFAULT_OFFICE = {
       name: 'Brichka AI',
       advisorName: 'יוליה בריצ׳קא',
@@ -664,22 +666,6 @@
 
     function setPage(p) {
       state.page = p;
-      if (p === 'miniapps') {
-        const client = JSON.stringify([$('clientName').value.trim(), $('clientPhone').value.replace(/\D/g,'')]);
-        const brief = JSON.stringify([client, state.fields]);
-        if (state.miniBrief !== brief) {
-          if (state.miniClient !== undefined && state.miniClient !== client) {
-            document.querySelectorAll('.q3-in, .ics-in').forEach(el => {
-              el.value = el.tagName === 'SELECT' ? el.options[0].value : el.defaultValue;
-            });
-          }
-          state.miniClient = client;
-          state.miniBrief = brief;
-          pullBriefToApp7(false);
-          pullBriefToApp3(false);
-          pullBriefToIcs(false);
-        }
-      }
       ['diagnostician','miniapps','client-form','hub','settings'].forEach(id => $('page-' + id).classList.toggle('hidden', id !== p));
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.page === p;
@@ -692,7 +678,7 @@
     function applyOfficeUI() {
       const o = state.office;
       const logoSrc = o.logoData || o.logoUrl || '';
-      if (logoSrc && !logoSrc.includes('__BRICHKA_LOGO')) {
+      if ((validMiniUrl(logoSrc)||/^data:image\/(png|jpe?g|webp);base64,/.test(logoSrc)) && !logoSrc.includes('__BRICHKA_LOGO')) {
         $('siteLogo').src = logoSrc;
         $('siteLogo').classList.remove('hidden');
       } else {
@@ -704,7 +690,7 @@
 
       const setHref = (id, url) => {
         const el = $(id);
-        if (url) { el.href = url; el.classList.remove('hidden'); } else el.classList.add('hidden');
+        if (validMiniUrl(url)) { el.href = url; el.classList.remove('hidden'); } else el.classList.add('hidden');
       };
       setHref('bfDisclosureLink', o.disclosureUrl);
       setHref('pageFormOpenBtn', o.formUrl);
@@ -715,7 +701,7 @@
       setHref('hubFormEditLink', o.formEditUrl);
       setHref('hubWebAppLink', o.webAppUrl);
 
-      if (o.formUrl) {
+      if (state.page==='client-form'&&!validMiniUrl(o.formUrl))$('googleFormIframe').src='about:blank';if (validMiniUrl(o.formUrl) && state.page==='client-form') {
         const embedUrl = o.formUrl.includes('?') ? o.formUrl + '&embedded=true' : o.formUrl + '?embedded=true';
         if ($('googleFormIframe').src !== embedUrl) $('googleFormIframe').src = embedUrl;
       }
@@ -732,7 +718,7 @@
 
     function loadOffice() {
       try {
-        const raw = localStorage.getItem(STORAGE_OFFICE);
+        const raw = hubStorage.getItem(STORAGE_OFFICE);
         state.office = raw ? { ...DEFAULT_OFFICE, ...JSON.parse(raw) } : { ...DEFAULT_OFFICE };
       } catch { state.office = { ...DEFAULT_OFFICE }; }
       applyOfficeUI();
@@ -741,15 +727,15 @@
     function saveOffice(feedback = true) {
       state.office.name = $('cfgOfficeName').value.trim();
       state.office.disclosureUrl = $('cfgDisclosureUrl').value.trim();
-      state.office.logoUrl = $('cfgLogoUrl').value.trim();
+      state.office.logoUrl = $('cfgLogoUrl').value.trim(); if(state.office.logoUrl) state.office.logoData='';
       state.office.formUrl = $('cfgFormUrl').value.trim();
       state.office.formEditUrl = $('cfgFormEditUrl').value.trim();
       state.office.sheetUrl = $('cfgSheetUrl').value.trim();
       state.office.folderUrl = $('cfgFolderUrl').value.trim();
       state.office.webAppUrl = $('cfgWebAppUrl').value.trim();
-      try { localStorage.setItem(STORAGE_OFFICE, JSON.stringify(state.office)); } catch {}
+      try { hubStorage.setItem(STORAGE_OFFICE, JSON.stringify(state.office)); } catch {}
       applyOfficeUI(); renderOutputs();
-      if (feedback) showToast('הגדרות המשרד נשמרו!');
+      if(window.syncCustom)save();if (feedback) showToast('הגדרות המשרד נשמרו!');
     }
 
     function renderAgentHeader(editing = false) {
@@ -764,12 +750,12 @@
       }
     }
     function loadAgent() {
-      try { state.agentName = (localStorage.getItem(STORAGE_AGENT) ?? DEFAULT_OFFICE.advisorName).trim(); } catch { state.agentName = DEFAULT_OFFICE.advisorName; }
+      try { state.agentName = (hubStorage.getItem(STORAGE_AGENT) ?? DEFAULT_OFFICE.advisorName).trim(); } catch { state.agentName = DEFAULT_OFFICE.advisorName; }
       renderAgentHeader(false);
     }
     function saveAgent() {
       state.agentName = $('agentNameInput').value.trim();
-      try { localStorage.setItem(STORAGE_AGENT, state.agentName); } catch {}
+      try { hubStorage.setItem(STORAGE_AGENT, state.agentName); } catch {}
       renderAgentHeader(false); renderOutputs();
       showToast(state.agentName ? `שם היועץ/ת "${state.agentName}" נשמר` : 'שם היועץ/ת נוקה');
     }
@@ -817,8 +803,8 @@
       if (/מפנק|בוטיק|יוקר/i.test(t)) styles.push('מפנק / בוטיק / יוקרה');
       if (/רומנט|יום נישואין|ירח דבש/i.test(t)) styles.push('רומנטי / זוגי');
       if (styles.length) f.style = styles.join(', ');
-      const bm = t.match(/(\d{1,3}(?:,\d{3})+|\d{4,6})\s*(ש״ח|ש"ח|שח|₪|דולר|\$|יורו|€)?/);
-      if (bm) f.budget = bm[0].trim();
+      const bm=t.match(/(?:^|[^\d])(\d{1,3}(?:,\d{3})+|\d{2,7})\s*(ש״ח|ש"ח|שח|₪|דולר|\$|יורו|€)/)||t.match(/תקציב(?:\s+של)?[\s:כ־-]*(\d[\d,]{1,8})(?!\d)/);
+      if (bm) f.budget = [bm[1],bm[2]].filter(Boolean).join(' ');
       if (/גמיש/i.test(t)) f.flexibility = 'גמישים בתאריכים'; else if (/קשיח|נעול/i.test(t)) f.flexibility = 'תאריכים קשיחים';
       const sp = []; if (/כשר|שבת/i.test(t)) sp.push('כשרות / שמירת שבת'); if (/ישיר/i.test(t)) sp.push('טיסה ישירה'); if (/רכב/i.test(t)) sp.push('רכב שכור');
       f.special = sp.join(' • ');
@@ -833,8 +819,8 @@
       if (!f.dates) q.push({ p:96, category:'תאריכים', text:'באיזה חודש או טווח תאריכים תרצו לטוס ולכמה ימים/לילות?' });
       if (!f.destination || /פתוח|מתלבט|\//.test(f.destination)) q.push({ p:95, category:'יעד', text:'יש יעדים שכבר הייתם בהם או שפחות בא לכם, וכמה שעות טיסה מקסימליות מתאימות?' });
       if (!f.style) q.push({ p:90, category:'סגנון', text:'מה הסגנון והקצב המועדף (טבע, חופים, עיר, קולינריה) ואיזו רמת לינה?' });
-      else q.push({ p:70, category:'לינה וקצב', text:'איזו רמת לינה תעדיפו (בוטיק, 4–5 כוכבים, דירה/וילה) והאם קצב רגוע או מלא?' });
-      if (!f.flexibility) q.push({ p:85, category:'גמישות', text:'עד כמה אתם גמישים בתאריכים (± יומיים-שלושה), והאם חובה טיסה ישירה?' });
+      else if(!/כוכבים|בוטיק|דירה|וילה/.test([f.special,f.style,raw].join(' '))) q.push({ p:70, category:'לינה וקצב', text:'איזו רמת לינה תעדיפו (בוטיק, 4–5 כוכבים, דירה/וילה) והאם קצב רגוע או מלא?' });
+      if (!f.flexibility) q.push({ p:85, category:'גמישות', text:/ישיר/.test(f.special+' '+raw)?'עד כמה אתם גמישים בתאריכים?':'עד כמה אתם גמישים בתאריכים (± יומיים-שלושה), והאם חובה טיסה ישירה?' });
       if (!f.special) q.push({ p:60, category:'דגשים', text:'יש דגשים חשובים מראש (כשרות/שבת, רכב שכור, נגישות)?' });
       q.sort((a,b) => b.p - a.p);
       return q.slice(0,5).map((x,i) => ({ id:'q_'+i, category:x.category, text:x.text, checked: i < 4 }));
@@ -949,16 +935,16 @@
 
     function updateWaLink() {
       let p = ($('clientPhone').value || '').replace(/[^\d+]/g, '');
-      if (p.startsWith('0')) p = '972' + p.slice(1);
+      if(p.startsWith('00'))p=p.slice(2);else if (p.startsWith('0')) p = '972' + p.slice(1);
       p = p.replace(/^\+/, '');
       $('btnOpenWa').href = (p ? `https://wa.me/${p}` : 'https://wa.me/') + `?text=${encodeURIComponent($('whatsappOutput').value || '')}`;
     }
 
     function copyText(text, msg) {
       if (!text.trim()) return;
-      navigator.clipboard.writeText(text).then(() => showToast(msg)).catch(() => {
-        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); showToast(msg);
-      });
+      const fallback=()=>{
+        const ta = document.createElement('textarea'); ta.value = text; document.body.appendChild(ta); ta.select(); const copied=document.execCommand('copy'); ta.remove(); if(copied)showToast(msg);else prompt('העתקה ידנית',text);
+      };if(!navigator.clipboard)return fallback();navigator.clipboard.writeText(text).then(()=>showToast(msg)).catch(fallback);
     }
 
     function saveCurrentLead() {
@@ -970,7 +956,7 @@
         clientName: $('clientName').value.trim() || 'לקוח', clientPhone: $('clientPhone').value.trim(),
         agent: state.agentName, fields: { ...state.fields }, questions: state.questions.map(q => ({ ...q })), score
       });
-      try { localStorage.setItem(STORAGE_HIST, JSON.stringify(state.history)); } catch {}
+      try { hubStorage.setItem(STORAGE_HIST, JSON.stringify(state.history)); } catch {}
       renderHistory();
     }
 
@@ -980,7 +966,7 @@
       if (!state.history.length) { box.innerHTML = '<div class="text-xs text-[var(--muted-foreground)] py-4 text-center">אין עדיין אבחונים שמורים.</div>'; return; }
       state.history.forEach(item => {
         const c = document.createElement('div'); c.className = 'p-3 rounded-lg border border-[var(--card-border)] bg-[var(--background)] flex flex-wrap items-center justify-between gap-2 text-xs';
-        c.innerHTML = `<div><strong>${item.clientName}</strong> • ${item.fields.destination || 'יעד פתוח'} <span class="px-2 py-0.5 rounded-full border ${item.score >= 80 ? 'soft-success' : 'soft-warning'}">${item.score}%</span></div><span class="text-[var(--muted-foreground)]">${item.createdAt}</span>`;
+        c.innerHTML = `<div><strong>${cardText(item.clientName)}</strong> • ${cardText(item.fields.destination) || 'יעד פתוח'} <span class="px-2 py-0.5 rounded-full border ${item.score >= 80 ? 'soft-success' : 'soft-warning'}">${Number(item.score)}%</span></div><span class="text-[var(--muted-foreground)]">${cardText(item.createdAt)}</span>`;
         box.appendChild(c);
       });
     }
@@ -1020,7 +1006,7 @@
       };
       syncInputsFromFields(); state.questions = genQuestions(state.fields, notes);
       renderReadiness(); renderQuestions(); renderOutputs(); saveCurrentLead();
-      showToast('הטופס אובחן — הבריף והודעת הוואטסאפ מוכנים ונשמרו!');
+      showToast('הבריף מוכן. לשליחה לגיליון השתמשו בשאלון Google.');
     };
     $('btnResetBrandedForm').onclick = () => { $('panel-inmode-form').reset(); state.bfStyles.clear(); renderStyleChips(); };
 
@@ -1048,7 +1034,7 @@
     $('btnExportCsv').onclick = () => {
       if (!state.history.length) return showToast('אין נתונים לייצוא');
       const hdr = ['תאריך','יועץ','לקוח','טלפון','בשלות %','יעד','הרכב','תאריכים','סגנון','תקציב','גמישות','דגשים'];
-      const esc = v => `"${String(v||'').replace(/"/g,'""')}"`;
+      const esc = value => {const v=/^[=+@-]/.test(String(value))?"'"+value:value; return `"${String(v||'').replace(/"/g,'""')}"`; };
       const rows = state.history.map(i => [i.createdAt, i.agent, i.clientName, i.clientPhone, i.score, i.fields.destination, i.fields.composition, i.fields.dates, i.fields.style, i.fields.budget, i.fields.flexibility, i.fields.special]);
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\uFEFF' + [hdr.map(esc).join(','), ...rows.map(r => r.map(esc).join(','))].join('\r\n')], { type:'text/csv;charset=utf-8;' })); a.download = 'client-diagnoses.csv'; a.click();
     };
@@ -1062,16 +1048,16 @@
     $('btnImportJson').onclick = () => $('importJsonFile').click();
     $('importJsonFile').onchange = e => {
       const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(String(r.result||'{}')); state.history = [...(d.items||d), ...state.history]; localStorage.setItem(STORAGE_HIST, JSON.stringify(state.history)); renderHistory(); showToast('הגיבוי יובא'); } catch { showToast('קובץ לא תקין'); } }; r.readAsText(f); e.target.value = '';
+      const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(String(r.result||'{}')); state.history = [...(d.items||d), ...state.history]; hubStorage.setItem(STORAGE_HIST, JSON.stringify(state.history)); renderHistory(); showToast('הגיבוי יובא'); } catch { showToast('קובץ לא תקין'); } }; r.readAsText(f); e.target.value = '';
     };
-    $('btnClearHistory').onclick = () => { state.history = []; localStorage.removeItem(STORAGE_HIST); renderHistory(); showToast('ההיסטוריה נוקתה'); };
+    $('btnClearHistory').onclick = () => { state.history = []; hubStorage.removeItem(STORAGE_HIST); renderHistory(); showToast('ההיסטוריה נוקתה'); };
 
     $('btnSaveOffice').onclick = () => saveOffice(true);
-    $('btnResetDefaults').onclick = () => { localStorage.removeItem(STORAGE_OFFICE); state.office = { ...DEFAULT_OFFICE }; applyOfficeUI(); renderOutputs(); showToast('שוחזרה ברירת מחדל Brichka AI'); };
+    $('btnResetDefaults').onclick = () => { hubStorage.removeItem(STORAGE_OFFICE); state.office = { ...DEFAULT_OFFICE }; applyOfficeUI(); renderOutputs(); showToast('שוחזרה ברירת מחדל Brichka AI'); };
     $('btnUploadLogo').onclick = () => $('logoFileInput').click();
     $('logoFileInput').onchange = e => {
       const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader(); r.onload = () => { state.office.logoData = String(r.result||''); saveOffice(false); showToast('לוגו חדש הועלה ונשמר'); }; r.readAsDataURL(f); e.target.value = '';
+      const r = new FileReader(); r.onload = () => { $('cfgLogoUrl').value=''; state.office.logoData = String(r.result||''); saveOffice(false); showToast('לוגו חדש הועלה ונשמר'); }; r.readAsDataURL(f); e.target.value = '';
     };
     $('btnExportOffice').onclick = () => {
       saveOffice(false);
@@ -1116,7 +1102,7 @@
       },
       {
         id: 'ma_app6', name: 'אפליקציה 6 — מחולל פוסט דיל בודד', icon: '📣',
-        category: 'שיווק ותוכן', desc: 'יצירת פוסט מכירה לדיל בודד לפייסבוק, אינסטגרם ווואטסאפ (הדביקו קישור לאפליקציה בעריכה).',
+        category: 'שיווק ותוכן', desc: 'יצירת פוסט מכירה לדיל בודד לפייסבוק, אינסטגרם ווואטסאפ.',
         url: '', openMode: 'external', copyBrief: false
       },
       {
@@ -1139,7 +1125,7 @@
 
     function loadMiniApps() {
       try {
-        const raw = localStorage.getItem(STORAGE_MINIAPPS);
+        const raw = hubStorage.getItem(STORAGE_MINIAPPS);
         state.miniApps = raw ? JSON.parse(raw) : DEFAULT_MINIAPPS.map(m => ({ ...m }));
       } catch {
         state.miniApps = DEFAULT_MINIAPPS.map(m => ({ ...m }));
@@ -1147,8 +1133,8 @@
       renderMiniApps();
     }
     function persistMiniApps() {
-      try { localStorage.setItem(STORAGE_MINIAPPS, JSON.stringify(state.miniApps)); } catch {}
-      renderMiniApps();
+      try { hubStorage.setItem(STORAGE_MINIAPPS, JSON.stringify(state.miniApps)); } catch {}
+      renderMiniApps();if(window.syncCustom){syncCustom();save();bar()}
     }
 
     function setMaTab(tab) {
@@ -1215,11 +1201,11 @@
         const actions = document.createElement('div');
         actions.className = 'flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--card-border)]';
 
-        if (app.builtinTab) {
+        if (window.customKey && (customKey(app) || app.builtinTab || ['ma_app6','ma_content'].includes(app.id))) {
           const bIn = document.createElement('button'); bIn.type = 'button';
           bIn.className = 'text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90';
-          bIn.textContent = 'פתח כלי מובנה';
-          bIn.onclick = () => setMaTab(app.builtinTab);
+          bIn.textContent = 'פתיחה בלשונית';
+          bIn.onclick = () => go(customKey(app)||app.builtinTab || (app.id==='ma_app6'?'deal':'content'));
           actions.appendChild(bIn);
         }
 
@@ -1252,7 +1238,7 @@
         const bDel = document.createElement('button'); bDel.type = 'button';
         bDel.className = 'text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--error)]';
         bDel.textContent = 'מחק';
-        bDel.onclick = () => { state.miniApps = state.miniApps.filter(x => x.id !== app.id); persistMiniApps(); showToast('המיני-אפ הוסר'); };
+        bDel.onclick = () => { if(!confirm('להסיר מהספרייה?'))return;state.miniApps = state.miniApps.filter(x => x.id !== app.id); persistMiniApps(); showToast('המיני-אפ הוסר'); };
 
         actions.append(bEdit, bDel);
         card.appendChild(actions);
@@ -1386,7 +1372,8 @@
       if (fee) lines.push(`• *תכנון וליווי אישי:* ${fmt(fee)}`);
       lines.push('', `*סה״כ להצעה (${pax} נוסעים): ${fmt(total)}*`, `*ממוצע לנוסע: ${fmt(perPax)}*`);
       if ($('q3Validity').value.trim()) lines.push('', `_${$('q3Validity').value.trim()}_`);
-      if (state.office.disclosureUrl) lines.push(`גילוי נאות ותנאי שירות: ${state.office.disclosureUrl}`);
+      if(typeof c!=='undefined'&&c?.data){if(c.data.terms)lines.push('תנאי ביטול: '+c.data.terms);if(c.data.expires)lines.push('בתוקף עד '+c.data.expires)}
+      if (validMiniUrl(state.office.disclosureUrl)) lines.push(`גילוי נאות ותנאי שירות: ${state.office.disclosureUrl}`);
       lines.push('', 'אם הכיוון מתאים לכם — אשמח להתקדם לבדיקת זמינות ושריון 🙌');
       if (state.agentName) lines.push(state.agentName);
       const msg = lines.join('\n');
@@ -1430,7 +1417,7 @@
     function downloadIcsFile() {
       const client = $('icsClient').value.trim() || 'לקוח';
       const dest = $('icsDest').value.trim() || 'טיול';
-      const ref = $('icsRef').value.trim() || 'CASE';
+      const ref = ($('icsRef').value.trim() || 'CASE').replace(/[^a-z0-9_-]/ig,'_');
       const events = [];
       const addDays = (iso, delta) => {
         const d = new Date(iso + 'T09:00:00');
@@ -1455,7 +1442,7 @@
         ].join('\r\n'));
       };
       const dep = $('icsDepart').value, ret = $('icsReturn').value, pay = $('icsPayDue').value, sup = $('icsSupplierDue').value;
-      pushEv(dep, -60, `בדיקת דרכון וויזה — ${client} (${dest})`, `תיק ${ref}: לוודא תוקף דרכון 6+ חודשים`);
+      pushEv(dep, -60, `בדיקת דרכון וויזה — ${client} (${dest})`, `תיק ${ref}: לבדוק את דרישות הכניסה ותוקף הדרכון לפי היעד`);
       pushEv(dep, -21, `ביטוח נסיעות — ${client} (${dest})`, `תיק ${ref}: לוודא הפקת ביטוח נסיעות`);
       pushEv(dep, -2, `צ׳ק-אין ומסמכי נסיעה — ${client} (${dest})`, `תיק ${ref}: שליחת כרטיסים וואוצ׳רים`);
       pushEv(pay, -5, `תזכורת גביית יתרה (5 ימים) — ${client}`, `יתרה: ${$('icsBalance').value || ''}`);
@@ -1463,6 +1450,7 @@
       pushEv(sup, -3, `דדליין ספק / ביטול — ${client} (${dest})`, `תיק ${ref}: לבדוק תשלום/תנאי ביטול ספק`);
       pushEv(ret, 1, `משוב לקוח לאחר חזרה — ${client} (${dest})`, `תיק ${ref}: הודעת ברוכים השבים ובקשת משוב`);
 
+      for(const task of rows('tasks')) if(task[1]&&task[3]!=='הושלם')pushEv(task[1],0,task[0]||'משימה',task[2]||'');
       if (!events.length) return showToast('הזן לפחות תאריך יציאה או מועד תשלום כדי ליצור קובץ .ics');
       const ics = [
         'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smart Client Diagnostician//HE',
@@ -1481,10 +1469,10 @@
     $('btnCopyIcsMsg').onclick = () => copyText($('icsMsgOut').value, 'תזכורת התשלום הועתקה!');
 
     // Init
-    try { state.history = JSON.parse(localStorage.getItem(STORAGE_HIST) || '[]'); } catch {}
+    try { state.history = JSON.parse(hubStorage.getItem(STORAGE_HIST) || '[]'); } catch {}
     loadAgent(); loadOffice(); loadMiniApps(); renderStyleChips();
     setPage('diagnostician'); setMaTab('directory'); setInputMode('form'); setActiveTab('whatsapp');
     renderReadiness(); renderHistory(); recalcApp3(); buildIcsPaymentMsg();
   </script>
-</body>
+<dialog id="pop"></dialog><script src="hub.js"></script><script src="tools.js"></script><script src="actions.js"></script><script src="cloud.js"></script><script src="language.js"></script><script>startHub()</script></body>
 </html>
