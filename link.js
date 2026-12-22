@@ -63,7 +63,8 @@ function linkFacts(x) {
       adults:
         d.liveAdults ||
         (simple ? simple[1] || (party === "זוג" ? "2" : "1") : ""),
-      ages: d.liveKids,
+      // "none" is a choice of no children. An empty value only means that nobody said yet.
+      ages: d.liveKids || (d.kidCount === "0" ? "none" : ""),
       currency: d.liveCurrency,
       name: v.clientName || v.bfName,
       phone: v.clientPhone || v.bfPhone,
@@ -105,6 +106,10 @@ function applyLinkFacts(x, facts) {
     else if (k === "email") {
       if (!d.recipient || d.recipient === before[k]) d.recipient = val;
       d.customerEmail = val;
+    } else if (k === "ages") {
+      d.liveKids = val === "none" ? "" : val;
+      d.kidAges = val === "none" ? [] : val.split(",");
+      d.kidCount = String(d.kidAges.length);
     } else
       d[
         {
@@ -112,7 +117,6 @@ function applyLinkFacts(x, facts) {
           from: "liveFrom",
           to: "liveTo",
           adults: "liveAdults",
-          ages: "liveKids",
           currency: "liveCurrency",
         }[k]
       ] = val;
@@ -335,9 +339,9 @@ function askLink(x) {
             '<select data-link-choice="' +
             f.field +
             '"><option value="">לא החלטתי</option><option value="hub">' +
-            e(f.hub) +
+            e(f.hub === "none" ? "ללא ילדים" : f.hub) +
             ' · TRAVEL HUB</option><option value="bot">' +
-            e(f.bot) +
+            e(f.bot === "none" ? "ללא ילדים" : f.bot) +
             " · Travel Agent Bot</option></select></label>",
         )
         .join("") +

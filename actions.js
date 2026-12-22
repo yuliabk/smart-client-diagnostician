@@ -239,7 +239,7 @@ async function action(act) {
     case "new": {
       let x = empty();
       x.v.q3Fee = db.config.app3?.fee || "0";
-      x.v.q3Curr = db.config.app3?.currency || "₪";
+      x.v.q3Curr = db.config.app3?.currency || "€";
       return createCase(x);
     }
     case "copycase": {

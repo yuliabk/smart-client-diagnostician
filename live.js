@@ -117,17 +117,6 @@ function sourceLine() {
     nav("integrations", "הגדרת חיבורים"),
   );
 }
-function serviceResults() {
-  return (
-    (c.data.liveResults || [])
-      .slice(0, 10)
-      .map(
-        (r, i) =>
-          `<details class="line"><summary>${e(r.label)} · ${e(r.when)} · ${e(r.source)}</summary><p class="sub">${e(r.status)} · ${e(r.ref)}</p><p class="pre">${e(r.text)}</p>${row(b("העתקה", "live:copy:" + i), ...(r.kind === "search" ? [b("העברה לסיכום המסלול", "live:route:" + i)] : r.kind === "brief" && r.brief ? [b("מילוי פרטי החיפוש", "live:fill:" + i)] : []))}</details>`,
-      )
-      .join("") || '<p class="sub">אין תשובות שמורות בתיק זה.</p>'
-  );
-}
 function livePanel(k) {
   if (k === "docs") return "";
   if (k === "integrations")
@@ -190,12 +179,12 @@ function livePanel(k) {
               Array.from({ length: 9 }, (_, i) => String(i + 1)),
               "2",
             ),
-            field("liveKids", "גיל כל ילד, מופרד בפסיק"),
+            '<div id="kidsBox">' + kidsFields() + "</div>",
             field(
               "liveCurrency",
               "מטבע",
-              ["ILS", "EUR", "USD", "GBP"],
-              { "₪": "ILS", "€": "EUR", $: "USD" }[c.v.q3Curr] || "ILS",
+              ["EUR", "USD", "ILS", "GBP"],
+              "EUR",
             ),
             field("liveNotes", "העדפות מאושרות לשיתוף ללא פרטי קשר"),
           ) +
@@ -295,11 +284,9 @@ function jobData(kind, sub) {
       start: read("liveStart"),
       end: read("liveEnd"),
       adults: Number(read("liveAdults")),
-      ages: read("liveKids")
-        ? read("liveKids")
-            .split(",")
-            .map((x) => (x.trim() ? Number(x) : NaN))
-        : [],
+      ages: Array.from({ length: kidsState(d).count }, (_, i) =>
+        /^\d+$/.test(kidsState(d).ages[i] ?? "") ? Number(kidsState(d).ages[i]) : NaN,
+      ),
       currency: read("liveCurrency"),
       notes: read("liveNotes"),
     };
@@ -310,6 +297,7 @@ function jobData(kind, sub) {
       data.end <= data.start
     )
       throw Error("בדקו את היעד ותאריכי הנסיעה.");
+    if (data.ages.some(Number.isNaN)) throw Error("בחרו גיל לכל ילד.");
     if (
       !Number.isInteger(data.adults) ||
       data.adults < 1 ||
@@ -367,6 +355,10 @@ function keepAnswer(job, out) {
     ref: String(out.ref || "").slice(0, 150),
     status: String(out.status || "").slice(0, 100),
     brief: job.kind === "brief" ? out.brief : undefined,
+    cards:
+      job.kind === "search"
+        ? resultCards(out.raw, job.data.adults + job.data.ages.length)
+        : undefined,
   };
   if (job.kind === "brief" && out.brief) {
     for (const [src, dst] of Object.entries({
@@ -391,10 +383,10 @@ function keepAnswer(job, out) {
     out.status !== "partial"
   )
     target.data.route = entry.text;
-  target.data.liveResults = [entry, ...(target.data.liveResults || [])].slice(
-    0,
-    10,
-  );
+  // Cards of the four latest searches are kept. Older ones stay as text, so the case stays small.
+  target.data.liveResults = [entry, ...(target.data.liveResults || [])]
+    .slice(0, 10)
+    .map((r, i) => (i < 4 ? r : { ...r, cards: undefined }));
   if (job.kind === "assistant") target.data.response = entry.text;
   target.updated = Date.now();
   save();
@@ -430,6 +422,10 @@ async function directBotPost(path, data, id) {
           text: evt.result.slice(0, 60000),
           status: String(evt.proposalStatus || "completed").slice(0, 100),
           ref: String(evt.requestId || "").slice(0, 150),
+          raw: {
+            flights: evt.proposal?.flight_options,
+            days: evt.proposal?.daily_itinerary,
+          },
         };
     }
     throw Error("לא התקבלו תוצאות מהספקים");
@@ -518,7 +514,7 @@ async function runDirectClerkJob(job) {
             destination: String(d.hotelCity).trim(),
             dateFrom: d.start,
             dateTo: d.end,
-            currency: d.currency || "ILS",
+            currency: d.currency || "EUR",
             adults: d.adults,
             childAges: d.ages,
             hotelRooms: [{ adults: d.adults, children: d.ages }],
@@ -572,6 +568,18 @@ async function runDirectClerkJob(job) {
             if (!pr.ok) break;
             resData = await pr.json();
           }
+          // The supplier answers in stages. Read the same search again; never start a second one.
+          for (let i = 0; i < 4 && resData.canPoll === true; i++) {
+            showToast("Innstant עוד מחפש. ממתינים לשאר המלונות…");
+            await new Promise((r) => setTimeout(r, 15000 * (i + 1)));
+            const next = await directBotPost(
+              "/api/innstant/hotels/search",
+              { operation: "poll", sessionId: ref, ...s.limits },
+              job.id,
+            ).catch(() => null);
+            if (!next || next.sessionId !== ref) break;
+            resData = next;
+          }
           const offers = Array.isArray(resData.offers) ? resData.offers : [];
           const lines = offers
             .slice(0, 20)
@@ -590,6 +598,20 @@ async function runDirectClerkJob(job) {
             );
           return {
             ref,
+            raw: {
+              hotels: offers,
+              hotelTotal: resData.eligibleOfferCount,
+              stay: {
+                name: s.destination.name,
+                country: s.destination.country,
+                start: s.checkIn,
+                end: s.checkOut,
+                party:
+                  d.adults +
+                  " מבוגרים" +
+                  (d.ages.length ? " · ילדים בגיל " + d.ages.join(", ") : ""),
+              },
+            },
             status:
               lines.length && resData.completion === "complete"
                 ? "completed"
@@ -626,9 +648,9 @@ async function runDirectClerkJob(job) {
             adults: d.adults,
             children: d.ages.length,
             childAges: d.ages,
-            currency: ["ILS", "EUR", "USD"].includes(d.currency)
+            currency: ["ILS", "EUR", "USD", "GBP"].includes(d.currency)
               ? d.currency
-              : "ILS",
+              : "EUR",
             requestedModules: other,
             specialRequests: String(d.notes || "").slice(0, 600),
             internalResearch: true,
@@ -661,6 +683,7 @@ async function runDirectClerkJob(job) {
           },
     );
     return {
+      raw: Object.assign({}, ...results.map((r) => r.raw)),
       text: results.map((r) => r.text).join("\n\n"),
       ref: results.map((r) => r.ref).filter(Boolean).join(" / "),
       status: results.some((r) => r.status === "error" || r.status === "partial")
