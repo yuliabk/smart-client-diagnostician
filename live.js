@@ -85,6 +85,9 @@ async function startGate() {
     self === top &&
     location.hostname === "yuliabk.github.io" &&
     navigator.onLine &&
+    // The old address stays open on request, or while old cases wait to be taken as a file.
+    !/[?&]stay=1/.test(location.search) &&
+    !window.oldCasesWaiting &&
     !["#cloud", "#offline"].includes(location.hash) &&
     !get("bth-independent", false)
   ) {
@@ -894,6 +897,14 @@ async function liveAction(k, i) {
     );
     setText("rate", String(rate.rate));
     return go("profit");
+  }
+  if (k === "ads") {
+    // Only trip facts go along: destination and dates. Never client details.
+    const facts = new URLSearchParams({
+      destination: c.v.fDestination || "",
+      dates: [tripStart(c), tripEnd(c)].filter(Boolean).join(" - "),
+    });
+    return leaveOffice("/agent/travel-ads?" + facts);
   }
   if (k === "migrate") {
     const prev =

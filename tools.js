@@ -505,10 +505,9 @@ function scene(k) {
                 ? [b("פתיחה ב־WhatsApp", "wa")]
                 : [
                     b("הוספה ללוח תוכן", "postsave"),
-                    ext(
-                      "https://brichka-travel-ads.yulia-bk.chatgpt.site",
-                      "סטודיו פרסום",
-                    ),
+                    clerkFrame()
+                      ? b("פרסום ממומן", "live:ads")
+                      : ext(botSite + "/agent/travel-ads", "פרסום ממומן"),
                   ]),
             ),
         ) + (k === "content" ? tableFor("posts") : "")
