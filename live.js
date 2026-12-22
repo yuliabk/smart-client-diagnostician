@@ -206,7 +206,7 @@ function livePanel(k) {
             b("בניית מסלול", "live:search:itinerary", "main"),
             b("טיסות ומלונות", "live:search:both"),
           ),
-      ) + box("תשובות שהתקבלו", serviceResults())
+      ) + linkPanel(k) + box("תשובות שהתקבלו", serviceResults())
     );
   if (k === "app7" || k === "compare" || k === "assistant")
     return box(
