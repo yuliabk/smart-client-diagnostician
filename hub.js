@@ -10,7 +10,8 @@ const labels = {
   app3: "◇|הצעת מחיר|Quote|Предложение",
   profit: "%|רווחיות|Profit|Прибыль",
   check: "✓|בדיקת הצעה|Quote review|Проверка",
-  docs: "▧|תיק ללקוח|Travel documents|Документы",
+  docs: "▧|מסמכים והזמנות|Travel documents|Документы",
+  offline: "⇣|ללא אינטרנט|Offline trips|Без интернета",
   groups: "♧|קבוצות וחדרים|Groups|Группы",
   ics: "◫|יומן ומשימות|Calendar|Календарь",
   payments: "₪|גבייה|Payments|Платежи",
@@ -110,7 +111,7 @@ const nameOf = (k) =>
 const caption = (x) =>
   [
     x.v.clientName || x.v.bfName || "תיק חדש",
-    x.v.fDestination || x.v.bfDestination || x.v.a7Dest,
+    x.data.liveDest || x.v.fDestination || x.v.bfDestination || x.v.a7Dest,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -247,6 +248,10 @@ function modal(title, html) {
   translateUI(p);
 }
 function closePop() {
+  if (activeFileURL) {
+    URL.revokeObjectURL(activeFileURL);
+    activeFileURL = null;
+  }
   $("pop").close();
   $("pop").replaceChildren();
 }
@@ -378,8 +383,17 @@ function go(k, record = true) {
   document.body.classList.remove("open");
   save();
   if (!ready) return;
-  if (["app7", "app3", "ics"].includes(k)) carry();
+  if (
+    ["app7", "app3", "ics"].includes(k) &&
+    !c.brief &&
+    !c.v.q3Trip &&
+    !c.v.a7Dest &&
+    !c.v.icsDest
+  )
+    carry();
+  if (["search", "messages", "docs"].includes(k)) autofillTrip();
   current = k;
+  if (["app7", "app3", "ics", "docs"].includes(k)) carryKnown();
   prefs.last = k;
   if (!prefs.tabs.includes(k)) prefs.tabs.push(k);
   write("bth-prefs", prefs);
@@ -413,6 +427,9 @@ function go(k, record = true) {
   save();
   bar();
   $("extra").innerHTML = livePanel(k) + screenFor(k);
+  smartFields();
+  mountVault();
+  mountOffline();
   const next = flows.slice(flows.indexOf(k) + 1).find(allowed);
   $("tail").innerHTML =
     (db.config[k]?.note ? box("הנחיות המשרד", e(db.config[k].note)) : "") +
@@ -426,7 +443,7 @@ function go(k, record = true) {
         ? [nav(next, "המשך · " + nameOf(next), "main")]
         : []),
     ) +
-    "<small>Powered by BRICHKA AI · Travel Hub 3.0</small>";
+    "<small>Powered by BRICHKA AI · Travel Hub 4.0</small>";
   document.title = "Brichka AI | TRAVEL HUB";
   translateUI(document.body);
   window.scrollTo(0, 0);

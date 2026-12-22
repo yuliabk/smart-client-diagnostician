@@ -824,3 +824,175 @@ details[open] summary {
 .strip #pick {
   max-width: 100%;
 }
+.vaultIntro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  flex-wrap: wrap;
+  color: white;
+  background: linear-gradient(113deg, #086775, #132944 88%);
+  padding: 22px 26px;
+  border-radius: 19px;
+}
+.vaultIntro h2 {
+  font-size: 1.6rem;
+  color: white;
+  margin: 5px 0;
+}
+.vaultIntro p {
+  margin: 0;
+}
+.vaultIntro small {
+  letter-spacing: 0.14em;
+  color: #94e6d9;
+}
+.vaultIntro button {
+  color: #0b4157;
+  background: white;
+}
+.dropArea {
+  cursor: pointer;
+  border: 1.5px dashed #3d9a94;
+  border-radius: 15px;
+  padding: 20px;
+  background: var(--tint);
+  display: grid;
+  place-items: center;
+  text-align: center;
+  gap: 9px;
+}
+.dropArea strong {
+  font-size: 1.14rem;
+}
+.dropArea.over {
+  outline: 3px solid var(--accent);
+}
+.dropArea input[type="file"] {
+  width: min(100%, 340px);
+  background: var(--card);
+  padding: 9px;
+}
+.dropArea input::file-selector-button {
+  padding: 9px;
+  border: 0;
+  border-radius: 7px;
+  background: #075d70;
+  color: white;
+  cursor: pointer;
+}
+.phaseStrip,
+.dateDuo {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.phaseStrip button {
+  display: grid;
+  text-align: start;
+  gap: 6px;
+  font-size: 14px;
+  white-space: normal;
+  padding: 14px;
+}
+.phaseStrip strong {
+  font-size: 0.86em;
+  font-weight: 400;
+}
+.phaseStrip .here {
+  color: white;
+  background: #0a666d;
+}
+.dateDuo {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.calendarBlock {
+  display: grid;
+  gap: 6px;
+  grid-column: 1/-1;
+}
+.dateDuo input,
+input[type="date"] {
+  cursor: pointer;
+  max-width: 100%;
+  width: 100%;
+  min-height: 39px;
+}
+.dateDuo label {
+  font-size: 0.9rem;
+}
+.docCard {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.docCard summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.docCard[open] summary {
+  margin-bottom: 16px;
+}
+#docSearch {
+  flex: 1;
+  min-width: min(100%, 235px);
+}
+.filePreview {
+  width: 100%;
+  height: 65vh;
+}
+.mapImage {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  border-radius: 12px;
+}
+.mapImage[src]:empty {
+  display: block;
+}
+#vaultStatus,
+#packStatus {
+  color: var(--link);
+  overflow-wrap: anywhere;
+}
+.sheet input[list] {
+  min-width: 155px;
+}
+@media (max-width: 620px) {
+  .phaseStrip {
+    gap: 5px;
+  }
+  .phaseStrip button {
+    font-size: 12px;
+    padding: 10px 6px;
+  }
+  .dateDuo {
+    gap: 6px;
+  }
+  .dateDuo input {
+    font-size: 13px;
+    padding: 6px;
+  }
+  .vaultIntro {
+    padding: 17px;
+  }
+  .dropArea {
+    padding: 12px;
+  }
+}
+.stack > label.dropArea {
+  display: grid;
+  justify-items: center;
+}
+#dropArea span {
+  direction: ltr;
+  font-size: 0.88rem;
+}
+#dropArea small {
+  max-width: 620px;
+}
+.docCard summary {
+  line-height: 2;
+}

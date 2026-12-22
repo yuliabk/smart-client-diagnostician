@@ -9,7 +9,17 @@ const stages = [
   "לא נסגר",
 ];
 const fields = {
-  vendors: ["ספקים", "ספק", "יעד", "איש קשר", "טלפון", "הסכם ותוקף"],
+  reservations: [
+    "הזמנות בתיק",
+    "סוג|לבחירה|טיסה|מלון|רכב|העברה|אטרקציה|רכבת|ביטוח|אחר",
+    "ספק",
+    "אסמכתה",
+    "התחלה@",
+    "סיום@",
+    "מצב|לבדיקה|המתנה|אושר מול הספק|בוטל|הושלם",
+    "פרטים",
+  ],
+  vendors: ["ספקים", "ספק", "יעד", "איש קשר", "טלפון", "הסכם", "בתוקף עד@"],
   offers: [
     "הצעות באותו מטבע",
     "ספק",
@@ -87,6 +97,7 @@ function alerts() {
   return db.cases
     .flatMap((x) =>
       [
+        ...docAlerts(x),
         ...rows("tasks", x)
           .filter((r) => r[3] !== "הושלם")
           .map((r) => [r[1], r[0]]),
@@ -288,6 +299,7 @@ function scene(k) {
             field("follow", "חזרה ללקוח", "date"),
             field("chance", "סיכוי סגירה משוער באחוזים", "number"),
             field("leadNote", "הערת מעקב"),
+            field("customerEmail", "דוא״ל לקוח", "email"),
           ),
         ) +
         box(
@@ -309,7 +321,8 @@ function scene(k) {
       return (
         box(
           "מסלול ללקוח",
-          field("route", "סיכום המחקר והמסלול", "memo") +
+          row(nav("docs"), nav("offline")) +
+            field("route", "סיכום המחקר והמסלול", "memo") +
             row(nav("assistant", "הכנת מחקר"), nav("search", "חיפוש נסיעות")),
         ) + tableFor("days")
       );
@@ -367,18 +380,24 @@ function scene(k) {
           "<small>יש לאמת מחיר, זמינות ותנאים מול הספק.</small>",
       );
     case "docs":
-      return box(
-        "מסמכי נסיעה ממותגים",
-        pair(
-          field("vouchers", "אסמכתאות ושוברים", "memo"),
-          field("contacts", "אנשי קשר לנסיעה", "memo"),
-        ) +
-          row(
-            b("תצוגת לקוח", "preview", "main"),
-            b("הדפסה / PDF", "print"),
-            nav("check"),
-          ),
+      return (
+        vaultPanel() +
+        livePanel("mailDocs") +
+        box(
+          "מסמכי נסיעה ממותגים",
+          pair(
+            field("vouchers", "אסמכתאות ושוברים", "memo"),
+            field("contacts", "אנשי קשר לנסיעה", "memo"),
+          ) +
+            row(
+              b("תצוגת לקוח", "preview", "main"),
+              b("הדפסה / PDF", "print"),
+              nav("check"),
+            ),
+        )
       );
+    case "offline":
+      return offlinePanel();
     case "groups":
       return (
         tableFor("guests") +

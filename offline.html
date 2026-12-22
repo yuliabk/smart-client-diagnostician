@@ -1,0 +1,276 @@
+<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; frame-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'"><title>BRICHKA AI | תיק נסיעה</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:840px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0}iframe{height:72vh}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיק נסיעה ללא אינטרנט</h1><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק</button></form><p id="msg" role="status"></p><small>התיק ננעל אחרי 15 דקות. קבצים שיורדו מהתיק אינם מוגנים בסיסמה זו.</small></section><main id="reader"></main><script id="sealed" type="application/json"></script><script>const tripDecode=(s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function paintTrack(canvas, ext, bytes) {
+  const txt = new TextDecoder().decode(bytes),
+    paths = [];
+  function walk(v, depth = 0) {
+    if (!v || depth > 12 || paths.length > 12000) return;
+    if (Array.isArray(v)) {
+      if (typeof v[0] === "number") paths.push([v]);
+      else if (typeof v[0]?.[0] === "number") paths.push(v);
+      else v.forEach((x) => walk(x, depth + 1));
+    } else
+      walk(
+        v.geometry || v.features || v.coordinates || v.geometries,
+        depth + 1,
+      );
+  }
+  if (ext === "gpx") {
+    const doc = new DOMParser().parseFromString(txt, "application/xml");
+    for (const s of doc.querySelectorAll("trkseg,rte"))
+      paths.push(
+        [...s.querySelectorAll("trkpt,rtept")].map((t) => [
+          Number(t.getAttribute("lon")),
+          Number(t.getAttribute("lat")),
+        ]),
+      );
+    for (const t of doc.querySelectorAll("wpt"))
+      paths.push([
+        [Number(t.getAttribute("lon")), Number(t.getAttribute("lat"))],
+      ]);
+  } else walk(JSON.parse(txt));
+  let l = 180,
+    r = -180,
+    t = -90,
+    z = 90,
+    n = 0;
+  for (const a of paths)
+    for (const p of a) {
+      if (
+        !Array.isArray(p) ||
+        !Number.isFinite(p[0]) ||
+        !Number.isFinite(p[1]) ||
+        Math.abs(p[0]) > 180 ||
+        Math.abs(p[1]) > 90 ||
+        ++n > 300000
+      )
+        throw Error("קואורדינטות לא נתמכות");
+      l = Math.min(l, p[0]);
+      r = Math.max(r, p[0]);
+      t = Math.max(t, p[1]);
+      z = Math.min(z, p[1]);
+    }
+  if (!n) throw Error("אין נקודות במסלול");
+  const ctx = canvas.getContext("2d"),
+    w = canvas.width,
+    h = canvas.height;
+  const aspect = Math.max(0.02, Math.cos(((t + z) * Math.PI) / 360)),
+    scale = Math.min(
+      (w - 110) / Math.max(0.0001, aspect * (r - l)),
+      (h - 150) / Math.max(0.0001, t - z),
+    );
+  ctx.fillStyle = "#edf5f5";
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = "#cadfdf";
+  ctx.lineWidth = 1;
+  for (let j = 0; j < w; j += 50) {
+    ctx.beginPath();
+    ctx.moveTo(j, 0);
+    ctx.lineTo(j, h);
+    ctx.moveTo(0, j);
+    ctx.lineTo(w, j);
+    ctx.stroke();
+  }
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#117681";
+  ctx.lineWidth = 4;
+  for (const a of paths) {
+    ctx.beginPath();
+    for (let i = 0; i < a.length; i++) {
+      let [x, y] = a[i],
+        u = w / 2 + (x - (l + r) / 2) * scale * aspect,
+        v = h / 2 - (y - (t + z) / 2) * scale;
+      if (i === 0) ctx.moveTo(u, v);
+      else ctx.lineTo(u, v);
+      if (i === 0 || i === a.length - 1) {
+        ctx.fillStyle = i ? "#db6a3d" : "#144764";
+        ctx.fillRect(u - 6, v - 6, 12, 12);
+      }
+    }
+    ctx.stroke();
+  }
+  ctx.fillStyle = "#0c263f";
+  ctx.font = "21px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(
+    "N ↑    " +
+      ext.toUpperCase() +
+      "   ·   " +
+      n +
+      " pts    |    " +
+      z.toFixed(5) +
+      " … " +
+      t.toFixed(5) +
+      "  /  " +
+      l.toFixed(5) +
+      " … " +
+      r.toFixed(5),
+    w / 2,
+    36,
+  );
+  ctx.fillText(
+    "תוואי מתוך הקובץ · התחלה בכחול וסיום בכתום · ללא שכבת רחובות",
+    w / 2,
+    h - 22,
+  );
+}
+async function packKey(password, salt) {
+  const base = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", iterations: 600000, salt, hash: "SHA-256" },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+function packDB(op, arg) {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open("brichka-travel-packs-v1", 1);
+    r.onupgradeneeded = () =>
+      r.result.createObjectStore("copies", { keyPath: "id" });
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => {
+      const db = r.result,
+        t = db.transaction(
+          "copies",
+          op === "getAllKeys" || op === "get" ? "readonly" : "readwrite",
+        ),
+        store = t.objectStore("copies");
+      const request = op === "getAllKeys" ? store.getAllKeys() : store[op](arg);
+      t.oncomplete = () => {
+        db.close();
+        resolve(request.result);
+      };
+      t.onabort = () => reject(t.error);
+    };
+  });
+}
+function packReader() {
+  let active,
+    links = [],
+    timer;
+  const el = (id) => document.getElementById(id);
+  function tag(parent, kind, text) {
+    const n = document.createElement(kind);
+    n.textContent = text;
+    parent.append(n);
+    return n;
+  }
+  function lock() {
+    clearTimeout(timer);
+    el("reader").replaceChildren();
+    el("auth").hidden = false;
+    el("password").value = "";
+    el("msg").textContent = "";
+    for (const link of links) URL.revokeObjectURL(link);
+    links = [];
+  }
+  const embedded = el("sealed").textContent.trim();
+  function choose(pack) {
+    active = pack;
+    el("msg").textContent = "העותק מוכן לפתיחה";
+    el("password").focus();
+  }
+  async function list() {
+    const parent = el("choices");
+    parent.replaceChildren();
+    for (const id of (await packDB("getAllKeys")).reverse()) {
+      const div = tag(parent, "div", "");
+      tag(div, "button", new Date(id).toLocaleString("he-IL")).onclick =
+        async () => choose(await packDB("get", id));
+      tag(div, "button", "מחיקה מהמכשיר").onclick = async () => {
+        if (confirm("למחוק עותק זה מהמכשיר בלבד?")) {
+          await packDB("delete", id);
+          active = null;
+          lock();
+          list();
+        }
+      };
+    }
+    if (!parent.childElementCount)
+      tag(parent, "p", "טרם נשמרו עותקים בדפדפן זה.");
+  }
+  if (embedded) active = JSON.parse(embedded);
+  else
+    list().catch(() => (el("msg").textContent = "אין גישה לאחסון בדפדפן זה."));
+  el("unlock").onsubmit = async (ev) => {
+    ev.preventDefault();
+    if (!active) {
+      el("msg").textContent = "בחרו עותק לפתיחה";
+      return;
+    }
+    try {
+      const key = await packKey(el("password").value, tripDecode(active.salt));
+      const bytes = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: tripDecode(active.iv) },
+        key,
+        tripDecode(active.data),
+      );
+      const pack = JSON.parse(new TextDecoder().decode(bytes));
+      lock();
+      el("auth").hidden = true;
+      const root = el("reader");
+      tag(root, "button", "נעילה").onclick = lock;
+      tag(root, "h1", pack.title);
+      tag(
+        root,
+        "small",
+        "עותק מיום " +
+          new Date(active.id).toLocaleString("he-IL") +
+          " · לקריאה בלבד",
+      );
+      for (const [name, body] of pack.groups) {
+        if (!body) continue;
+        tag(root, "h2", name);
+        tag(root, "p", body);
+      }
+      if (pack.map) {
+        tag(root, "h2", "מפת התמצאות בין שדות תעופה");
+        tag(root, "img", "").src = pack.map;
+      }
+      tag(root, "h2", "מסמכים ומפות · " + pack.files.length);
+      for (const f of pack.files) {
+        const node = tag(root, "details", "");
+        tag(node, "summary", f.name);
+        tag(node, "p", f.info);
+        node.ontoggle = () => {
+          if (!node.open || node.dataset.built) return;
+          node.dataset.built = "1";
+          const data = tripDecode(f.content),
+            url = URL.createObjectURL(new Blob([data], { type: f.type }));
+          links.push(url);
+          const a = tag(node, "a", "שמירת הקובץ במכשיר");
+          a.download = f.name;
+          a.href = url;
+          if (f.type.startsWith("image/")) tag(node, "img", "").src = url;
+          else if (f.type === "application/pdf") {
+            const frame = tag(node, "iframe", "");
+            frame.src = url;
+            frame.title = f.name;
+          } else if (["gpx", "geojson"].includes(f.ext)) {
+            const cv = tag(node, "canvas", "");
+            cv.width = 1100;
+            cv.height = 750;
+            try {
+              paintTrack(cv, f.ext, data);
+            } catch {
+              tag(node, "p", "אין תוואי קריא. פתחו את הקובץ במכשיר.");
+            }
+          } else if (f.type.startsWith("text/"))
+            tag(node, "p", new TextDecoder().decode(data).slice(0, 120000));
+        };
+      }
+      timer = setTimeout(lock, 15 * 60 * 1000);
+    } catch {
+      el("msg").textContent = "סיסמה שגויה או עותק פגום";
+    }
+  };
+  window.addEventListener("pagehide", lock);
+}
+packReader();</script></html>

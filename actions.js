@@ -119,9 +119,16 @@ function restoreFile() {
           !Array.isArray(x.questions)
         )
           throw Error();
+        delete x.data.fileNotes;
         return { ...x, id: uid() };
       });
-      if (!confirm("להוסיף " + imported.length + " תיקים כעותקים חדשים?"))
+      if (
+        !confirm(
+          "להוסיף " +
+            imported.length +
+            " תיקים כעותקים חדשים ללא קבצים מצורפים?",
+        )
+      )
         return;
       if (file.team)
         for (const k of ["vendors", "posts", "patterns"])
@@ -165,6 +172,10 @@ async function action(act) {
     go(current);
   };
   switch (a) {
+    case "file":
+      return fileAction(k, i);
+    case "pack":
+      return makePack(k === "local");
     case "go":
       if (k === "assistant") {
         d.from = current;
@@ -237,6 +248,8 @@ async function action(act) {
       x.v.q3Client = x.v.icsClient = x.v.clientName;
       x.lists.receipts = [];
       x.versions = [];
+      delete x.data.fileNotes;
+      x.lists.reservations = [];
       x.data.stage = stages[0];
       x.v.q3Output = x.v.icsMsgOut = x.v.whatsappOutput = null;
       return createCase(x);
@@ -284,6 +297,7 @@ async function action(act) {
           fields[k].slice(1).map((h, j) => [j, h.split("|")[1] || ""]),
         ),
       );
+      fillNewRow(k, rows(k).at(-1));
       return refresh();
     case "del":
       if (confirm("להסיר את השורה?")) {

@@ -1,4 +1,4 @@
-const id = "brichka-shell-v3.0.1",
+const id = "brichka-shell-v4.0.1",
   files = [
     "./",
     "./index.html",
@@ -11,6 +11,11 @@ const id = "brichka-shell-v3.0.1",
     "./actions.js",
     "./cloud.js",
     "./live.js",
+    "./pack.js",
+    "./vault.js",
+    "./places.js",
+    "./smart.js",
+    "./offline.html",
     "./language.js",
     "./manifest.webmanifest",
   ];
@@ -19,7 +24,11 @@ self.addEventListener("install", (ev) =>
   ev.waitUntil(
     caches
       .open(id)
-      .then((c) => c.addAll(files.map(f=>new Request(new URL(f,root),{cache:"reload"}))))
+      .then((c) =>
+        c.addAll(
+          files.map((f) => new Request(new URL(f, root), { cache: "reload" })),
+        ),
+      )
       .then(() => self.skipWaiting()),
   ),
 );
@@ -44,7 +53,7 @@ self.addEventListener("fetch", (ev) => {
   );
   if (req.method !== "GET" || !file) return;
   ev.respondWith(
-    fetch(req,{cache:"no-cache"}).catch(() =>
+    fetch(req, { cache: "no-cache" }).catch(() =>
       caches.open(id).then((c) => c.match(new URL(file, root).href)),
     ),
   );

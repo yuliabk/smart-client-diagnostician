@@ -32,6 +32,8 @@ async function officeRpc(op, data) {
     throw Error(
       {
         not_enrolled: "הכתובת המאומתת אינה ברשימת מורשי המשרד.",
+        case_limit: "תקרת האחסון לתיק היא 100 MB",
+        bad_file: "אימות שלמות הקובץ נכשל",
         clerk_required: "נדרשת כניסה מחדש דרך Clerk.",
         verified_email_required: "אמתו את כתובת המייל הראשית בחשבון Clerk.",
         membership_conflict: "לא ניתן לשנות חברות זו.",
@@ -62,9 +64,21 @@ async function startGate() {
     return;
   }
   const tool = initialTool();
+  if (
+    self === top &&
+    location.hostname === "yuliabk.github.io" &&
+    navigator.onLine &&
+    location.hash !== "#cloud" &&
+    !get("bth-independent", false)
+  ) {
+    location.replace(
+      botSite + "/agent/travel-office?tool=" + encodeURIComponent(tool),
+    );
+    return;
+  }
   $("authGate").innerHTML =
     wrap(`<h1>כניסה למשרד הנסיעות</h1><p>תיקי לקוחות, חיפוש נסיעות, הצעות ומעקב במקום אחד.</p><a class="btn main" href="${botSite}/agent/travel-office?tool=${encodeURIComponent(tool)}" target="_blank" rel="noopener noreferrer">כניסה עם Clerk דרך הדפדפן ↗</a><small>הכניסה נפתחת בחלון מאובטח עם חשבון Travel Agent Bot.</small>
- <details ${location.hash === "#cloud" ? "open" : ""}><summary>כניסה עצמאית למשרד</summary><div class="stack"><p>לבעלי חשבון משרד עצמאי מאושר. בהרשמה ראשונה נדרש אימות דוא״ל.</p><label>דוא״ל<input id="mail" type="email" autocomplete="username" dir="ltr"></label><label>סיסמה<input id="pwd" type="password" autocomplete="current-password" dir="ltr"></label>${row(b("כניסה", "login", "main"), b("הרשמה", "signup"))}<div role="status" id="authMsg"></div></div></details><small>כניסה למורשים בלבד · תיקים נשמרים במשרד לאחר אישור השרת</small>`);
+ <a class="btn" href="./offline.html" target="_blank" rel="noopener">עותקים שנשמרו בדפדפן זה</a><details ${location.hash === "#cloud" ? "open" : ""}><summary>כניסה עצמאית למשרד</summary><div class="stack"><p>לבעלי חשבון משרד עצמאי מאושר. בהרשמה ראשונה נדרש אימות דוא״ל.</p><label>דוא״ל<input id="mail" type="email" autocomplete="username" dir="ltr"></label><label>סיסמה<input id="pwd" type="password" autocomplete="current-password" dir="ltr"></label>${row(b("כניסה", "login", "main"), b("הרשמה", "signup"))}<div role="status" id="authMsg"></div></div></details><small>כניסה למורשים בלבד · תיקים נשמרים במשרד לאחר אישור השרת</small>`);
   $("pwd").onkeydown = (ev) => {
     if (ev.key === "Enter")
       $("authGate").querySelector("[data-act=login]").click();
@@ -78,7 +92,9 @@ function sourceLine() {
           (partner?.url === db.config.gateway
             ? "נבדק בחיבור הנוכחי"
             : "טרם אומת")
-        : "דרך Travel Agent Bot · נדרשת כניסה") +
+        : clerkFrame()
+          ? "Travel Agent Bot · מחובר דרך Clerk"
+          : "דרך Travel Agent Bot · כניסה בדפדפן") +
       "</span>",
     nav("integrations", "הגדרת חיבורים"),
   );
@@ -95,6 +111,7 @@ function serviceResults() {
   );
 }
 function livePanel(k) {
+  if (k === "docs") return "";
   if (k === "integrations")
     return (
       box(
@@ -173,7 +190,7 @@ function livePanel(k) {
         row(b("ניתוח הפנייה", "live:brief", "main"), nav("search")) +
         serviceResults(),
     );
-  if (k === "messages" || k === "docs")
+  if (k === "messages" || k === "mailDocs")
     return box(
       "מייל מחשבון הסוכן",
       sourceLine() +
@@ -212,6 +229,8 @@ function livePanel(k) {
     );
   if (k === "home")
     return row(
+      nav("docs", "מסמכים והזמנות"),
+      nav("offline"),
       nav("integrations"),
       nav("search"),
       nav("messages", "מייל ו־WhatsApp"),
@@ -234,6 +253,7 @@ function jobData(kind, sub) {
     const data = {
       modules,
       destination: read("liveDest"),
+      hotelCity: hotelSuggestion(read("liveDest")),
       origin: read("liveOrigin"),
       from: read("liveFrom").toUpperCase(),
       to: read("liveTo").toUpperCase(),
@@ -313,6 +333,29 @@ function keepAnswer(job, out) {
     status: String(out.status || "").slice(0, 100),
     brief: job.kind === "brief" ? out.brief : undefined,
   };
+  if (job.kind === "brief" && out.brief) {
+    for (const [src, dst] of Object.entries({
+      origin: "liveOrigin",
+      destination: "liveDest",
+      start: "liveStart",
+      end: "liveEnd",
+      from: "liveFrom",
+      to: "liveTo",
+    })) {
+      const value = out.brief[src];
+      if (typeof value === "string" && value && !target.data[dst])
+        target.data[dst] = value;
+    }
+  }
+  if (
+    job.kind === "search" &&
+    job.data.modules?.length === 1 &&
+    job.data.modules[0] === "itinerary" &&
+    !target.data.route &&
+    out.status !== "error" &&
+    out.status !== "partial"
+  )
+    target.data.route = entry.text;
   target.data.liveResults = [entry, ...(target.data.liveResults || [])].slice(
     0,
     10,
@@ -383,6 +426,11 @@ addEventListener("message", (ev) => {
   pendingJob = null;
   try {
     keepAnswer(job, ev.data.result);
+    flushCloud()
+      .then(() =>
+        job.win.postMessage({ type: "brichka-saved-v1", id: job.id }, botSite),
+      )
+      .catch((err) => showToast(err.message));
   } catch (err) {
     showToast(err.message);
   }
