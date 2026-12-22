@@ -1109,6 +1109,17 @@ input[type="date"] {
 .cardFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin: 0; }
 .cardFacts dt { font-size: 0.8rem; opacity: 0.75; }
 .cardFacts dd { margin: 0; font-weight: 600; font-size: 0.93rem; }
+.viewBar { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 12px; border: 1px solid var(--border); border-radius: 14px; }
+.viewBar label { flex: 0 1 150px; min-width: 120px; margin: 0; }
+.viewBar .chip, .pick { border-radius: 999px; min-height: 42px; }
+.viewBar .chip.on, .pick.on { background: var(--link); border-color: var(--link); color: var(--card); font-weight: 700; }
+.pickBar { position: sticky; bottom: 8px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 14px; border: 2px solid var(--link); border-radius: 14px; background: var(--card); }
+.viewTable { overflow-x: auto; }
+.viewTable table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.viewTable :is(th, td) { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: middle; }
+.docView { width: 100%; height: 52vh; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
+label.check { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+label.check input { width: 22px; height: 22px; flex: none; }
 /* Inside yb-designs.com the site shows the menu, so the office does not repeat it. */
 .in-site {
   --bar: 0px;

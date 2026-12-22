@@ -164,6 +164,8 @@ function setText(k, v) {
   if ($("d_" + k)) $("d_" + k).value = v;
   save();
 }
+const showVersion = (k) =>
+  modal("הצעה שמורה", '<p class="pre">' + e(c.versions[k].values.q3Output) + "</p>");
 async function action(act) {
   const [a, k, i] = act.split(":"),
     d = c.data,
@@ -177,6 +179,12 @@ async function action(act) {
       return fileAction(k, i);
     case "link":
       return linkAction(k, i);
+    case "pick":
+      return pickAction(k, i);
+    case "view":
+      return typeof k === "string" && /^[a-z]/.test(k) ? setView(k) : showVersion(k);
+    case "mcp":
+      return mcpAction(k, i);
     case "pack":
       return makePack(k);
     case "go":
@@ -347,11 +355,6 @@ async function action(act) {
         terms: d.terms,
       });
       return refresh();
-    case "view":
-      return modal(
-        "הצעה שמורה",
-        '<p class="pre">' + e(c.versions[k].values.q3Output) + "</p>",
-      );
     case "revert":
       if (confirm("לשחזר את פרטי ההצעה?")) {
         let q = c.versions[k];

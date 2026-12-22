@@ -119,7 +119,7 @@ function sourceLine() {
   );
 }
 function livePanel(k) {
-  if (k === "docs") return "";
+  if (k === "docs") return picksPanel();
   if (k === "integrations")
     return (
       box(
@@ -155,6 +155,7 @@ function livePanel(k) {
           ) +
           line("גבייה · רישום תקבולים בלבד", "אין סליקה"),
       ) +
+      mcpPanel() +
       box("היסטוריית שירותים בתיק", serviceResults())
     );
   if (k === "search")
@@ -195,6 +196,8 @@ function livePanel(k) {
             b("מלונות", "live:search:hotels", "main"),
             b("בניית מסלול", "live:search:itinerary", "main"),
             b("טיסות ומלונות", "live:search:both"),
+            b("אטרקציות", "live:search:attractions"),
+            b("מסעדות", "live:search:restaurants"),
           ),
       ) + linkPanel(k) + box("תשובות שהתקבלו", serviceResults())
     );
@@ -426,6 +429,8 @@ async function directBotPost(path, data, id) {
           raw: {
             flights: evt.proposal?.flight_options,
             days: evt.proposal?.daily_itinerary,
+            attractions: evt.proposal?.attraction_options,
+            restaurants: evt.proposal?.restaurant_options,
           },
         };
     }
@@ -684,7 +689,9 @@ async function runDirectClerkJob(job) {
           },
     );
     return {
-      raw: Object.assign({}, ...results.map((r) => r.raw)),
+      raw: Object.assign({}, ...results.map((r) => r.raw), {
+        notes: results.filter((r) => r.status === "error").map((r) => r.text),
+      }),
       text: results.map((r) => r.text).join("\n\n"),
       ref: results.map((r) => r.ref).filter(Boolean).join(" / "),
       status: results.some((r) => r.status === "error" || r.status === "partial")
