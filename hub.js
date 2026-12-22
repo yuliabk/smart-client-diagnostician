@@ -383,6 +383,14 @@ function go(k, record = true) {
   document.body.classList.remove("open");
   save();
   if (!ready) return;
+  // Keep pending edits dirty. Adopt only view-generated defaults for rows that
+  // were clean when navigation began. This is synchronous, before any events.
+  const cleanBefore = new Set(
+    entries()
+      .filter(([key, v]) => cached.get(key) === JSON.stringify(v))
+      .map(([key]) => key),
+  );
+  const previousTime = c.updated;
   if (
     ["app7", "app3", "ics"].includes(k) &&
     !c.brief &&
@@ -424,10 +432,15 @@ function go(k, record = true) {
     $("icsBalance").value = money(balance(c));
     buildIcsPaymentMsg();
   }
-  save();
+  snapshot();
   bar();
   $("extra").innerHTML = livePanel(k) + screenFor(k);
   smartFields();
+  liveTotals();
+  if (cleanBefore.has(docKey(c))) c.updated = previousTime;
+  for (const [key, value] of entries())
+    if (cleanBefore.has(key)) cached.set(key, JSON.stringify(value));
+  if (dirtyCloud()) queueCloud();
   mountVault();
   mountOffline();
   const next = flows.slice(flows.indexOf(k) + 1).find(allowed);

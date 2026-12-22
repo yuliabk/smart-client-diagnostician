@@ -167,6 +167,14 @@ async function openRemote() {
   renderMiniApps();
   c = db.cases.sort((a, b) => b.updated - a.updated)[0];
   hydrate();
+  // The database returns jsonb keys in its own order. Model initialization
+  // also sets defaults for older cases. Rendering these isn't a user edit.
+  const updated = c.updated;
+  snapshot();
+  c.updated = updated;
+  for (const [key, value] of entries())
+    if (rev.has(key)) cached.set(key, JSON.stringify(value));
+  setSync("הנתונים נטענו מהמשרד");
   document.body.classList.remove("locked");
   $("authGate").replaceChildren();
   go(initialTool());

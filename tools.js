@@ -592,7 +592,6 @@ function screenFor(k) {
   $("extra").className = "stack";
   if (k !== "home") prefs.resume = k;
   const html = scene(k);
-  queueMicrotask(liveTotals);
   return html;
 }
 function liveTotals() {
