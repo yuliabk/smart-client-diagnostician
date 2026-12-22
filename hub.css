@@ -996,13 +996,90 @@ input[type="date"] {
 .docCard summary {
   line-height: 2;
 }
-select.choice {
+.smartSelectWrap {
+  display: grid;
+  gap: 6px;
   width: 100%;
-  margin-block: 4px;
 }
-.choice + input[hidden] {
-  display: none;
+.customOptInput {
+  border: 1.5px dashed var(--link) !important;
+  background: var(--tint) !important;
+  padding: 8px 10px !important;
+  font-size: 14px !important;
 }
-.sheet select.choice {
-  min-width: 135px;
+.nightsBadge {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--link);
+  background: var(--tint);
+  padding: 6px 10px;
+  border-radius: 10px;
+  display: inline-block;
+  width: fit-content;
 }
+.sr-only-date {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.phaseTracker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.phaseCard {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--background);
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.phaseCard.here {
+  border-color: var(--link);
+  background: var(--tint);
+}
+.checkPills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.pill.ok {
+  background: #e1f7ef;
+  color: #0b664b;
+  border-color: #9be0c8;
+}
+.pill.pending {
+  background: #fff4df;
+  color: #8f4f0c;
+  border-color: #f3c87b;
+}
+.pill.miss {
+  background: #fdeeee;
+  color: #9b2626;
+  border-color: #f2b7b7;
+}
+.sheet select {
+  min-width: 140px;
+}
+@media (max-width: 700px) {
+  .phaseTracker {
+    grid-template-columns: 1fr;
+  }
+}
+

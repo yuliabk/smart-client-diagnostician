@@ -1,4 +1,550 @@
-<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; frame-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'"><title>BRICHKA AI | תיק נסיעה</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:840px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0}iframe{height:72vh}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיק נסיעה ללא אינטרנט</h1><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק</button></form><p id="msg" role="status"></p><small>התיק ננעל אחרי 15 דקות. קבצים שיורדו מהתיק אינם מוגנים בסיסמה זו.</small></section><main id="reader"></main><script id="sealed" type="application/json"></script><script>const tripDecode=(s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; frame-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'"><title>BRICHKA AI | תיק נסיעה ללא אינטרנט</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:860px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em;margin:.2em 0 .6em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0;border-radius:12px}iframe{height:72vh}#syncedCases div,#choices div{margin:8px 0}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיקי נסיעה ללא אינטרנט</h1><div id="syncedBlock"><h2>תיקים מסונכרנים במכשיר (פתיחה מיידית ללא סיסמה)</h2><div id="syncedCases"></div></div><details id="encryptedBlock"><summary>עותקים מוצפנים בסיסמה</summary><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק מוצפן</button></form></details><p id="msg" role="status"></p><small>מסלולים, הזמנות, מפות ומסמכים זמינים גם במצב טיסה. עותקים מוצפנים ננעלים אוטומטית אחרי 15 דקות.</small></section><main id="reader"></main><script id="sealed" type="application/json"></script><script>const tripDecode=(s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function walkingGraph(features, m) {
+  const nodes = new Map(),
+    dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  function node(p) {
+    const k = p.join(",");
+    if (!nodes.has(k)) nodes.set(k, { p, edges: new Map() });
+    return nodes.get(k);
+  }
+  let longest = [],
+    span = 0;
+  for (const [kind, , , line] of features)
+    if (kind === "walk" && line.length > 1) {
+      let from = node(line[0]);
+      for (let i = 1; i < line.length; i++) {
+        const to = node(line[i]),
+          len = dist(from.p, to.p);
+        if (len) {
+          from.edges.set(to, len);
+          to.edges.set(from, len);
+        }
+        from = to;
+      }
+      const d = dist(line[0], line.at(-1));
+      if (d > span) {
+        span = d;
+        longest = line;
+      }
+    }
+  // A nearby cul-de-sac or isolated footpath need not block a route on an
+  // adjacent street. Never invent connections across unlinked components.
+  let component = 0;
+  for (const seed of nodes.values()) {
+    if (seed.group) continue;
+    seed.group = ++component;
+    const todo = [seed];
+    while (todo.length) {
+      for (const n of todo.pop().edges.keys())
+        if (!n.group) {
+          n.group = component;
+          todo.push(n);
+        }
+    }
+  }
+  function snap(p) {
+    const nearest = new Map();
+    for (const v of nodes.values()) {
+      const d = dist(v.p, p);
+      if (d * m <= 90 && d < (nearest.get(v.group)?.d ?? Infinity))
+        nearest.set(v.group, { d, v });
+    }
+    return nearest;
+  }
+  function route(a, b) {
+    const left = snap(a),
+      right = snap(b);
+    if (!left.size || !right.size)
+      throw Error(
+        "אין רחוב קרוב במפה. בחרו נקודה אחרת או הורידו אזור רחב יותר.",
+      );
+    let start,
+      end,
+      best = Infinity;
+    for (const [group, u] of left) {
+      const v = right.get(group);
+      if (v && u.d + v.d < best) {
+        start = u.v;
+        end = v.v;
+        best = u.d + v.d;
+      }
+    }
+    if (!start || !end)
+      throw Error(
+        "לא נמצא חיבור במפה. נסו נקודות אחרות או הורידו אזור רחב יותר.",
+      );
+    if (start === end) throw Error("נקודת ההתחלה והיעד סמוכים מדי");
+    const cost = new Map([[start, 0]]),
+      prev = new Map(),
+      queue = [[0, start]],
+      seen = new Set();
+    function push(pair) {
+      let i = queue.length;
+      while (i > 0) {
+        const parent = (i - 1) >> 1;
+        if (queue[parent][0] <= pair[0]) break;
+        queue[i] = queue[parent];
+        i = parent;
+      }
+      queue[i] = pair;
+    }
+    function pop() {
+      const head = queue[0],
+        last = queue.pop();
+      if (queue.length) {
+        let i = 0;
+        while (2 * i + 1 < queue.length) {
+          let j = i * 2 + 1;
+          if (queue[j + 1]?.[0] < queue[j][0]) j++;
+          if (queue[j][0] >= last[0]) break;
+          queue[i] = queue[j];
+          i = j;
+        }
+        queue[i] = last;
+      }
+      return head[1];
+    }
+    while (queue.length) {
+      const u = pop();
+      if (seen.has(u)) continue;
+      seen.add(u);
+      if (u === end) {
+        const path = [];
+        for (let v = u; v; v = prev.get(v)) path.push(v.p);
+        return {
+          path: path.reverse(),
+          meters: cost.get(end) * m,
+          gaps: [dist(a, start.p) * m, dist(b, end.p) * m],
+        };
+      }
+      for (const [v, d] of u.edges) {
+        const next = cost.get(u) + d;
+        if (next < (cost.get(v) ?? Infinity)) {
+          cost.set(v, next);
+          prev.set(v, u);
+          push([next + dist(v.p, end.p), v]);
+        }
+      }
+    }
+    throw Error(
+      "לא נמצא חיבור במסלולים הזמינים. נסו נקודות אחרות או אזור רחב יותר.",
+    );
+  }
+  return { route, longest };
+}
+function showNavigation(root, area) {
+  const { features, cx, cy, width, a } = area,
+    m = (40075016 * Math.cos((a * Math.PI) / 180)) / 2 ** 26;
+  function tag(type, text, parent = root) {
+    const el = document.createElement(type);
+    el.textContent = text;
+    parent.append(el);
+    return el;
+  }
+  tag("h2", "ניווט רגלי ללא רשת · " + area.name);
+  tag(
+    "p",
+    "בחרו נקודת מוצא ואז יעד במפה או ברשימה. גררו להזזה. המסלול משוער ומתחיל ומסתיים ברחוב הקרוב. ייתכן שחסרים מעברים, מגבלות גישה ומידע על חסימות. יש לפעול לפי השילוט בשטח. לא לנהיגה.",
+  );
+  const bar = tag("div", ""),
+    msg = tag("p", "בחרו נקודת מוצא"),
+    gpsMsg = tag("small", ""),
+    canvas = tag("canvas", "");
+  msg.setAttribute("role", "status");
+  canvas.style.cssText =
+    "touch-action:none;display:block;width:100%;border-radius:14px;cursor:crosshair;aspect-ratio:1.25;background:#edf3f4";
+  canvas.width = 1000;
+  canvas.height = 800;
+  canvas.setAttribute("aria-label", "מפת רחובות. ניתן לבחור מקומות גם ברשימה");
+  const g = canvas.getContext("2d"),
+    buttons = tag("div", ""),
+    details = tag("details", "");
+  tag("summary", "שלבי ההליכה", details);
+  const steps = tag("ol", "", details);
+  tag(
+    "small",
+    "מפה מיום " + area.date + " · OpenFreeMap · © OpenMapTiles · ",
+    root,
+  );
+  const credit = tag("a", "© OpenStreetMap contributors · ODbL");
+  credit.href = "https://www.openstreetmap.org/copyright";
+  credit.target = "_blank";
+  credit.rel = "noopener noreferrer";
+  function button(text, fn, parent = buttons) {
+    const el = tag("button", text, parent);
+    el.type = "button";
+    el.className = "btn";
+    el.onclick = fn;
+    return el;
+  }
+  let graph,
+    zoom = 1,
+    center = [cx, cy],
+    start,
+    end,
+    route,
+    fix,
+    watch = null,
+    drag,
+    lastFix = 0,
+    closed = false;
+  const scale = () => (800 * zoom) / width;
+  function xy(p) {
+    return [
+      500 + (p[0] - center[0]) * scale(),
+      400 + (p[1] - center[1]) * scale(),
+    ];
+  }
+  function draw() {
+    g.fillStyle = "#f1efe9";
+    g.fillRect(0, 0, 1000, 800);
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    function line(path, color, size, fill = false) {
+      g.beginPath();
+      for (const [i, p] of path.entries()) {
+        const [x, y] = xy(p);
+        if (i) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      if (fill) {
+        g.fillStyle = color;
+        g.fill();
+      } else {
+        g.strokeStyle = color;
+        g.lineWidth = size;
+        g.stroke();
+      }
+    }
+    const names = [];
+    for (const [kind, k, name, path] of features) {
+      if (kind === "park" || kind === "water")
+        line(path, kind === "water" ? "#acdce9" : "#c3e4c4", 0, true);
+      else if (kind === "walk" || kind === "road")
+        line(
+          path,
+          kind === "walk" ? "#c2bbb0" : "#efd096",
+          kind === "road" ? 4 : Math.min(6, 1.5 * zoom),
+        );
+      else if (name)
+        names.push([kind, name, path[Math.floor(path.length / 2)]]);
+    }
+    if (route) line(route.path, "#0065b8", 10);
+    const used = [],
+      labels = new Set();
+    for (const [kind, name, p] of names) {
+      const [x, y] = xy(p);
+      if (
+        x < 30 ||
+        x > 970 ||
+        y < 25 ||
+        y > 770 ||
+        labels.has(name) ||
+        used.some(([i, j]) => Math.abs(i - x) < 200 && Math.abs(j - y) < 48)
+      )
+        continue;
+      used.push([x, y]);
+      labels.add(name);
+      g.font =
+        kind === "transportation_name"
+          ? "21px sans-serif"
+          : "bold 24px sans-serif";
+      g.textAlign = "center";
+      g.fillStyle = "#253f51";
+      g.strokeStyle = "white";
+      g.lineWidth = 5;
+      g.strokeText(name, x, y, 185);
+      g.fillText(name, x, y, 185);
+    }
+    function dot(p, color, label) {
+      if (!p) return;
+      const [x, y] = xy(p);
+      g.fillStyle = color;
+      g.beginPath();
+      g.arc(x, y, 19, 0, 2 * Math.PI);
+      g.fill();
+      g.strokeStyle = "white";
+      g.lineWidth = 4;
+      g.stroke();
+      g.fillStyle = "white";
+      g.font = "bold 24px sans-serif";
+      g.textAlign = "center";
+      g.fillText(label, x, y + 8);
+    }
+    dot(route?.path[0] || start, "#03785b", "א");
+    dot(route?.path.at(-1) || end, "#c63c52", "ב");
+    dot(fix, "#2637ab", "◎");
+    g.fillStyle = "#ffffffee";
+    g.fillRect(10, 740, 196, 53);
+    g.fillStyle = "#183343";
+    g.textAlign = "left";
+    g.font = "24px sans-serif";
+    g.fillText("N ↑   " + Math.round((100 * m) / scale()) + " m", 18, 767);
+    g.fillRect(89, 778, 100, 5);
+  }
+  function fit() {
+    if (!route) {
+      center = [cx, cy];
+      zoom = 1;
+    } else {
+      let x = Infinity,
+        y = Infinity,
+        r = -Infinity,
+        b = -Infinity;
+      for (const p of route.path) {
+        x = Math.min(x, p[0]);
+        y = Math.min(y, p[1]);
+        r = Math.max(r, p[0]);
+        b = Math.max(b, p[1]);
+      }
+      center = [(x + r) / 2, (y + b) / 2];
+      zoom = Math.max(
+        0.65,
+        Math.min(28, (0.78 * width) / Math.max(1, r - x, b - y)),
+      );
+    }
+    draw();
+  }
+  function compute(auto = false) {
+    route = null;
+    steps.replaceChildren();
+    if (!start || !end) {
+      msg.textContent = start ? "המוצא נבחר · בחרו יעד" : "בחרו נקודת מוצא";
+      draw();
+      return;
+    }
+    try {
+      graph ??= walkingGraph(features, m);
+      route = graph.route(start, end);
+      const { path, meters, gaps } = route;
+      let prev = null,
+        n = 0,
+        first = "";
+      for (let i = 1; i < path.length; i++) {
+        const dx = path[i][0] - path[i - 1][0],
+          dy = path[i][1] - path[i - 1][1],
+          angle = Math.atan2(dy, dx);
+        if (prev !== null) {
+          const turn = Math.atan2(
+            Math.sin(angle - prev),
+            Math.cos(angle - prev),
+          );
+          if (Math.abs(turn) > 0.65 && n >= 5) {
+            const instruction =
+              "בעוד " +
+              Math.round(n) +
+              " מ׳ " +
+              (Math.abs(turn) > 2.55
+                ? "הסתובבו"
+                : turn > 0
+                  ? "פנו ימינה"
+                  : "פנו שמאלה");
+            first ||= instruction;
+            tag("li", instruction, steps);
+            n = 0;
+          }
+        }
+        n += m * Math.hypot(dx, dy);
+        prev = angle;
+      }
+      tag("li", "המשיכו " + Math.round(n) + " מ׳ עד סוף המסלול", steps);
+      const heading = [
+        "מזרחה",
+        "לדרום מזרח",
+        "דרומה",
+        "לדרום מערב",
+        "מערבה",
+        "לצפון מערב",
+        "צפונה",
+        "לצפון מזרח",
+      ][
+        (Math.round(
+          (Math.atan2(path[1][1] - path[0][1], path[1][0] - path[0][0]) * 4) /
+            Math.PI,
+        ) +
+          8) %
+          8
+      ];
+      msg.textContent =
+        "מסלול הליכה משוער · " +
+        Math.round(meters) +
+        " מ׳ · התחילו " +
+        heading +
+        " · " +
+        (first || "המשיכו עד היעד") +
+        (Math.max(...gaps) > 10
+          ? " · מרחק המוצא והיעד מקצות המסלול במטרים " +
+            gaps.map(Math.round).join(" / ")
+          : "");
+      if (!auto) fit();
+      else draw();
+    } catch (err) {
+      msg.textContent = err.message;
+      draw();
+    }
+  }
+  function pick(point) {
+    if (!start || end) {
+      start = fix || point;
+      end = fix ? point : null;
+    } else end = point;
+    compute();
+  }
+  const choices = tag("select", "", bar);
+  choices.style.cssText =
+    "padding:12px;max-width:100%;font:inherit;border-radius:10px";
+  choices.setAttribute("aria-label", "בחירת מקום במפה");
+  tag("option", "מקומות ורחובות במפה", choices).value = "";
+  const places = new Map();
+  for (const [kind, , name, line] of features)
+    if (
+      name &&
+      ["poi", "place", "transportation_name"].includes(kind) &&
+      !places.has(name)
+    ) {
+      const point = line[Math.floor(line.length / 2)];
+      if (
+        Math.abs(point[0] - cx) <= width / 2 &&
+        Math.abs(point[1] - cy) <= width / 2
+      )
+        places.set(name, point);
+    }
+  for (const name of [...places.keys()].sort((a, b) =>
+    a.localeCompare(b, "he"),
+  ))
+    tag("option", name, choices).value = name;
+  choices.onchange = () => {
+    if (places.has(choices.value)) pick(places.get(choices.value));
+    choices.value = "";
+  };
+  const pointer = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [
+      ((e.clientX - r.left) / r.width) * 1000 - 500,
+      ((e.clientY - r.top) / r.height) * 800 - 400,
+    ];
+  };
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    drag = [pointer(e), center];
+  };
+  canvas.onpointermove = (e) => {
+    if (!drag) return;
+    const p = pointer(e);
+    center = drag[1].map((v, i) => v + (drag[0][i] - p[i]) / scale());
+    draw();
+  };
+  canvas.onpointerup = (e) => {
+    if (!drag) return;
+    const p = pointer(e);
+    if (Math.hypot(...p.map((v, i) => v - drag[0][i])) < 12)
+      pick(center.map((v, i) => v + p[i] / scale()));
+    drag = null;
+  };
+  canvas.onpointercancel = () => (drag = null);
+  button("הגדלה +", () => {
+    zoom = Math.min(32, zoom * 1.7);
+    draw();
+  });
+  button("הקטנה -", () => {
+    zoom = Math.max(0.65, zoom / 1.7);
+    draw();
+  });
+  button("התאמה למסלול", fit);
+  function halt() {
+    if (watch !== null) navigator.geolocation.clearWatch(watch);
+    watch = null;
+    fix = null;
+    gps.textContent = "ניווט עם GPS";
+    gpsMsg.textContent = "";
+    lastFix = 0;
+  }
+  function clear() {
+    halt();
+    start = end = route = null;
+    compute();
+    fit();
+  }
+  button("איפוס", clear);
+  button("בדיקת מסלול", () => {
+    clear();
+    graph ??= walkingGraph(features, m);
+    start = graph.longest[0];
+    end = graph.longest.at(-1);
+    compute();
+    if (route) msg.textContent += " · בדיקה על רחוב במפה";
+  });
+  const gps = button(
+    "ניווט עם GPS",
+    () => {
+      if (watch !== null) {
+        clear();
+        return;
+      }
+      if (!navigator.geolocation) {
+        gpsMsg.textContent = "מיקום לא זמין. אפשר לבחור מוצא במפה.";
+        return;
+      }
+      gps.textContent = "עצירת GPS";
+      gpsMsg.textContent = "ממתינים למיקום במכשיר…";
+      watch = navigator.geolocation.watchPosition(
+        ({ coords }) => {
+          if (closed || watch === null) return;
+          const { latitude, longitude, accuracy } = coords;
+          const p = [
+            ((longitude + 180) / 360) * 2 ** 26,
+            (1 - Math.asinh(Math.tan((latitude * Math.PI) / 180)) / Math.PI) *
+              2 ** 25,
+          ];
+          if (
+            Math.max(Math.abs(p[0] - cx), Math.abs(p[1] - cy)) > width / 2 ||
+            accuracy > 100
+          ) {
+            gpsMsg.textContent =
+              accuracy > 100
+                ? "הדיוק נמוך. ממתינים לאות טוב יותר."
+                : "המיקום מחוץ למפה שהורדה.";
+            fix = null;
+            start = null;
+            compute();
+            return;
+          }
+          fix = p;
+          gpsMsg.textContent =
+            "GPS פעיל · דיוק כ־" + Math.round(accuracy) + " מ׳";
+          if (end && m * Math.hypot(end[0] - p[0], end[1] - p[1]) < 18) {
+            halt();
+            gpsMsg.textContent = "הגעתם לסביבת היעד";
+            draw();
+            return;
+          }
+          if (!lastFix || Date.now() - lastFix > 3500) {
+            start = p;
+            lastFix = Date.now();
+            center = p;
+            zoom = Math.max(3, zoom);
+            compute(true);
+          } else draw();
+        },
+        () => {
+          halt();
+          gpsMsg.textContent = "אין גישה למיקום. אפשר לבחור נקודות ידנית.";
+          draw();
+        },
+        { enableHighAccuracy: true, timeout: 25000, maximumAge: 5000 },
+      );
+    },
+    bar,
+  );
+  draw();
+  const leave = () => {
+    closed = true;
+    halt();
+    window.removeEventListener("pagehide", leave);
+  };
+  window.addEventListener("pagehide", leave);
+  return leave;
+}
 function paintTrack(canvas, ext, bytes) {
   const txt = new TextDecoder().decode(bytes),
     paths = [];
@@ -27,6 +573,17 @@ function paintTrack(canvas, ext, bytes) {
       paths.push([
         [Number(t.getAttribute("lon")), Number(t.getAttribute("lat"))],
       ]);
+  } else if (ext === "kml") {
+    const doc = new DOMParser().parseFromString(txt, "application/xml");
+    for (const coord of doc.querySelectorAll("coordinates")) {
+      const pts = coord.textContent
+        .trim()
+        .split(/\s+/)
+        .map((pair) => pair.split(",").map(Number))
+        .filter(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))
+        .map(([lon, lat]) => [lon, lat]);
+      if (pts.length) paths.push(pts);
+    }
   } else walk(JSON.parse(txt));
   let l = 180,
     r = -180,
@@ -152,7 +709,8 @@ function packDB(op, arg) {
   });
 }
 function packReader() {
-  let active,
+  let stopNav,
+    active,
     links = [],
     timer;
   const el = (id) => document.getElementById(id);
@@ -163,21 +721,162 @@ function packReader() {
     return n;
   }
   function lock() {
+    stopNav?.();
+    stopNav = null;
     clearTimeout(timer);
     el("reader").replaceChildren();
     el("auth").hidden = false;
-    el("password").value = "";
+    if (el("password")) el("password").value = "";
     el("msg").textContent = "";
     for (const link of links) URL.revokeObjectURL(link);
     links = [];
   }
+  function openVaultDB(storeName, op, arg) {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open("brichka-offline-vault-v1", 1);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains("cases"))
+          db.createObjectStore("cases", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("files"))
+          db.createObjectStore("files", { keyPath: "key" });
+        if (!db.objectStoreNames.contains("meta"))
+          db.createObjectStore("meta", { keyPath: "id" });
+      };
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        const db = r.result;
+        const mode = op === "get" || op === "getAll" ? "readonly" : "readwrite";
+        const t = db.transaction(storeName, mode);
+        const req = t.objectStore(storeName)[op](arg);
+        t.oncomplete = () => {
+          db.close();
+          resolve(req.result);
+        };
+        t.onabort = () => reject(t.error);
+      };
+    });
+  }
+  function renderPack(pack, timestamp, isEncrypted) {
+    lock();
+    el("auth").hidden = true;
+    const root = el("reader");
+    tag(root, "button", isEncrypted ? "נעילה" : "חזרה לרשימת התיקים").onclick =
+      lock;
+    tag(root, "h1", pack.title || "תיק נסיעה");
+    tag(
+      root,
+      "small",
+      (timestamp
+        ? "מעודכן ל־" + new Date(timestamp).toLocaleString("he-IL") + " · "
+        : "") + "קריאה מלאה ללא אינטרנט",
+    );
+    if (pack.streets && typeof showNavigation === "function")
+      stopNav = showNavigation(tag(root, "div", ""), pack.streets);
+    for (const [name, body] of pack.groups || []) {
+      if (!body) continue;
+      tag(root, "h2", name);
+      tag(root, "p", body);
+    }
+    if (pack.map) {
+      tag(root, "h2", "מפת התמצאות בין שדות תעופה");
+      tag(root, "img", "").src = pack.map;
+    }
+    const files = pack.files || [];
+    tag(root, "h2", "מסמכים ומפות · " + files.length);
+    if (!files.length) {
+      tag(
+        root,
+        "p",
+        "אין מסמכים שמורים בתיק זה. היכנסו לתיק במצב מקוון וסנכרנו מסמכים.",
+      );
+    }
+    for (const f of files) {
+      const node = tag(root, "details", "");
+      tag(node, "summary", f.name);
+      if (f.info) tag(node, "p", f.info);
+      node.ontoggle = () => {
+        if (!node.open || node.dataset.built) return;
+        node.dataset.built = "1";
+        const data = f.blob
+          ? f.blob instanceof Uint8Array
+            ? f.blob
+            : new Uint8Array(f.blob)
+          : tripDecode(f.content);
+        const type = f.type || "application/octet-stream";
+        const url = URL.createObjectURL(new Blob([data], { type }));
+        links.push(url);
+        const a = tag(node, "a", "שמירת הקובץ במכשיר");
+        a.download = f.name;
+        a.href = url;
+        if (type.startsWith("image/")) tag(node, "img", "").src = url;
+        else if (type === "application/pdf") {
+          const frame = tag(node, "iframe", "");
+          frame.src = url;
+          frame.title = f.name;
+        } else if (["gpx", "geojson", "kml"].includes(f.ext)) {
+          const cv = tag(node, "canvas", "");
+          cv.width = 1100;
+          cv.height = 750;
+          try {
+            paintTrack(cv, f.ext, data);
+          } catch {
+            tag(node, "p", "אין תוואי קריא. פתחו את הקובץ במכשיר.");
+          }
+        } else if (type.startsWith("text/"))
+          tag(node, "p", new TextDecoder().decode(data).slice(0, 120000));
+      };
+    }
+    if (isEncrypted) timer = setTimeout(lock, 15 * 60 * 1000);
+  }
   const embedded = el("sealed").textContent.trim();
   function choose(pack) {
     active = pack;
-    el("msg").textContent = "העותק מוכן לפתיחה";
-    el("password").focus();
+    el("msg").textContent = "העותק המוצפן מוכן לפתיחה";
+    el("password")?.focus();
   }
-  async function list() {
+  async function listSynced() {
+    const host = el("syncedCases");
+    if (!host) return;
+    host.replaceChildren();
+    try {
+      const cases = ((await openVaultDB("cases", "getAll")) || []).sort(
+        (a, b) => (b.updated || 0) - (a.updated || 0),
+      );
+      if (!cases.length) {
+        tag(
+          host,
+          "p",
+          "טרם סונכרנו תיקים אוטומטיים בדפדפן זה. פתחו את TRAVEL HUB במצב מקוון כדי לסנכרן.",
+        );
+        return;
+      }
+      const allFiles = (await openVaultDB("files", "getAll")) || [];
+      for (const sc of cases) {
+        const scFiles = allFiles.filter((f) => f.caseId === sc.id);
+        const div = tag(host, "div", "");
+        tag(
+          div,
+          "button",
+          `${sc.title || "תיק נסיעה"} · ${scFiles.length} קבצים · פתיחה מיידית`,
+        ).onclick = () =>
+          renderPack(
+            {
+              title: sc.title,
+              streets: sc.streets,
+              map: sc.map,
+              groups: sc.groups,
+              files: scFiles,
+            },
+            sc.updated,
+            false,
+          );
+      }
+    } catch {
+      tag(host, "p", "אין גישה לזיכרון המקומי בדפדפן זה.");
+    }
+  }
+  async function listEncrypted() {
     const parent = el("choices");
     parent.replaceChildren();
     for (const id of (await packDB("getAllKeys")).reverse()) {
@@ -189,20 +888,33 @@ function packReader() {
           await packDB("delete", id);
           active = null;
           lock();
-          list();
+          listEncrypted();
         }
       };
     }
     if (!parent.childElementCount)
-      tag(parent, "p", "טרם נשמרו עותקים בדפדפן זה.");
+      tag(parent, "p", "טרם נשמרו עותקים מוצפנים בדפדפן זה.");
   }
-  if (embedded) active = JSON.parse(embedded);
-  else
-    list().catch(() => (el("msg").textContent = "אין גישה לאחסון בדפדפן זה."));
+  if (embedded) {
+    const parsed = JSON.parse(embedded);
+    if (parsed.open === true) {
+      if (el("syncedBlock")) el("syncedBlock").hidden = true;
+      if (el("encryptedBlock")) el("encryptedBlock").hidden = true;
+      renderPack(parsed, parsed.id, false);
+    } else {
+      active = parsed;
+      if (el("syncedBlock")) el("syncedBlock").hidden = true;
+    }
+  } else {
+    listSynced();
+    listEncrypted().catch(
+      () => (el("msg").textContent = "אין גישה לאחסון בדפדפן זה."),
+    );
+  }
   el("unlock").onsubmit = async (ev) => {
     ev.preventDefault();
     if (!active) {
-      el("msg").textContent = "בחרו עותק לפתיחה";
+      el("msg").textContent = "בחרו עותק מוצפן לפתיחה";
       return;
     }
     try {
@@ -213,60 +925,7 @@ function packReader() {
         tripDecode(active.data),
       );
       const pack = JSON.parse(new TextDecoder().decode(bytes));
-      lock();
-      el("auth").hidden = true;
-      const root = el("reader");
-      tag(root, "button", "נעילה").onclick = lock;
-      tag(root, "h1", pack.title);
-      tag(
-        root,
-        "small",
-        "עותק מיום " +
-          new Date(active.id).toLocaleString("he-IL") +
-          " · לקריאה בלבד",
-      );
-      for (const [name, body] of pack.groups) {
-        if (!body) continue;
-        tag(root, "h2", name);
-        tag(root, "p", body);
-      }
-      if (pack.map) {
-        tag(root, "h2", "מפת התמצאות בין שדות תעופה");
-        tag(root, "img", "").src = pack.map;
-      }
-      tag(root, "h2", "מסמכים ומפות · " + pack.files.length);
-      for (const f of pack.files) {
-        const node = tag(root, "details", "");
-        tag(node, "summary", f.name);
-        tag(node, "p", f.info);
-        node.ontoggle = () => {
-          if (!node.open || node.dataset.built) return;
-          node.dataset.built = "1";
-          const data = tripDecode(f.content),
-            url = URL.createObjectURL(new Blob([data], { type: f.type }));
-          links.push(url);
-          const a = tag(node, "a", "שמירת הקובץ במכשיר");
-          a.download = f.name;
-          a.href = url;
-          if (f.type.startsWith("image/")) tag(node, "img", "").src = url;
-          else if (f.type === "application/pdf") {
-            const frame = tag(node, "iframe", "");
-            frame.src = url;
-            frame.title = f.name;
-          } else if (["gpx", "geojson"].includes(f.ext)) {
-            const cv = tag(node, "canvas", "");
-            cv.width = 1100;
-            cv.height = 750;
-            try {
-              paintTrack(cv, f.ext, data);
-            } catch {
-              tag(node, "p", "אין תוואי קריא. פתחו את הקובץ במכשיר.");
-            }
-          } else if (f.type.startsWith("text/"))
-            tag(node, "p", new TextDecoder().decode(data).slice(0, 120000));
-        };
-      }
-      timer = setTimeout(lock, 15 * 60 * 1000);
+      renderPack(pack, active.id, true);
     } catch {
       el("msg").textContent = "סיסמה שגויה או עותק פגום";
     }

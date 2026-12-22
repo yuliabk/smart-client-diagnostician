@@ -49,7 +49,7 @@ async function startGate() {
     `<div class="auth-card"><div class="auth-logo"><img src="brand.png" alt="Brichka AI"><b dir="ltr">BRICHKA AI <span>TRAVEL HUB</span></b></div>${content}</div>`;
   if (clerkFrame()) {
     $("authGate").innerHTML = wrap(
-      "<h1>כניסה דרך Clerk</h1><p>בודקים את הרשאת המשרד וטוענים את התיקים מהענן…</p>",
+      "<h1>כניסה דרך Clerk</h1><p>בודקים את הרשאת המשרד ומתחברים אוטומטית ל־Travel Agent Bot…</p>",
     );
     try {
       await openRemote();
@@ -58,17 +58,33 @@ async function startGate() {
         '<h1>הכניסה למשרד לא הושלמה</h1><p class="warn">' +
           e(err.message) +
           "</p>" +
-          b("ניסיון חוזר", "again"),
+          row(
+            b("ניסיון חוזר", "again", "main"),
+            b("פתיחת תיקים שמורים ללא אינטרנט", "openOffline"),
+          ),
       );
     }
     return;
   }
   const tool = initialTool();
+  if (!navigator.onLine) {
+    try {
+      const savedCases = typeof offlineVaultCases === "function" ? await offlineVaultCases() : [];
+      if (savedCases.length) {
+        await openLocalOffline();
+        return;
+      }
+    } catch {}
+    $("authGate").innerHTML = wrap(
+      `<h1>מצב ללא אינטרנט</h1><p>אין חיבור רשת כרגע. ניתן לפתוח תיקים, מסלולים, הזמנות, מפות ומסמכים שסונכרנו למכשיר.</p>${row(b("ניסיון טעינה מהמכשיר", "openOffline", "main"), `<a class="btn" href="./offline.html">פתיחת קורא אופליין</a>`, b("רענון", "again"))}`,
+    );
+    return;
+  }
   if (
     self === top &&
     location.hostname === "yuliabk.github.io" &&
     navigator.onLine &&
-    location.hash !== "#cloud" &&
+    !["#cloud", "#offline"].includes(location.hash) &&
     !get("bth-independent", false)
   ) {
     location.replace(
@@ -77,8 +93,8 @@ async function startGate() {
     return;
   }
   $("authGate").innerHTML =
-    wrap(`<h1>כניסה למשרד הנסיעות</h1><p>תיקי לקוחות, חיפוש נסיעות, הצעות ומעקב במקום אחד.</p><a class="btn main" href="${botSite}/agent/travel-office?tool=${encodeURIComponent(tool)}" target="_blank" rel="noopener noreferrer">כניסה עם Clerk דרך הדפדפן ↗</a><small>הכניסה נפתחת בחלון מאובטח עם חשבון Travel Agent Bot.</small>
- <a class="btn" href="./offline.html" target="_blank" rel="noopener">עותקים שנשמרו בדפדפן זה</a><details ${location.hash === "#cloud" ? "open" : ""}><summary>כניסה עצמאית למשרד</summary><div class="stack"><p>לבעלי חשבון משרד עצמאי מאושר. בהרשמה ראשונה נדרש אימות דוא״ל.</p><label>דוא״ל<input id="mail" type="email" autocomplete="username" dir="ltr"></label><label>סיסמה<input id="pwd" type="password" autocomplete="current-password" dir="ltr"></label>${row(b("כניסה", "login", "main"), b("הרשמה", "signup"))}<div role="status" id="authMsg"></div></div></details><small>כניסה למורשים בלבד · תיקים נשמרים במשרד לאחר אישור השרת</small>`);
+    wrap(`<h1>כניסה למשרד הנסיעות</h1><p>תיקי לקוחות, חיפוש נסיעות, הצעות, מסמכים ומעקב עם חיבור אוטומטי ל־Travel Agent Bot.</p><a class="btn main" href="${botSite}/agent/travel-office?tool=${encodeURIComponent(tool)}" target="_blank" rel="noopener noreferrer">כניסה אוטומטית עם Travel Agent Bot ↗</a><small>הכניסה נפתחת בחלון מאובטח עם חשבון Clerk.</small>
+ <div class="row">${b("פתיחת תיקים שמורים (ללא אינטרנט)", "openOffline")}<a class="btn" href="./offline.html" target="_blank" rel="noopener">קורא אופליין במכשיר</a></div><details ${location.hash === "#cloud" ? "open" : ""}><summary>כניסה עצמאית למשרד</summary><div class="stack"><p>לבעלי חשבון משרד עצמאי מאושר. בהרשמה ראשונה נדרש אימות דוא״ל.</p><label>דוא״ל<input id="mail" type="email" autocomplete="username" dir="ltr"></label><label>סיסמה<input id="pwd" type="password" autocomplete="current-password" dir="ltr"></label>${row(b("כניסה", "login", "main"), b("הרשמה", "signup"))}<div role="status" id="authMsg"></div></div></details><small>כניסה למורשים בלבד · תיקים ומסמכים נשמרים בדאטה-בייס ומסונכרנים לאופליין</small>`);
   $("pwd").onkeydown = (ev) => {
     if (ev.key === "Enter")
       $("authGate").querySelector("[data-act=login]").click();
@@ -87,14 +103,16 @@ async function startGate() {
 function sourceLine() {
   return row(
     '<span class="tag">' +
-      (db.config.gateway
-        ? "שירות עצמאי · " +
-          (partner?.url === db.config.gateway
-            ? "נבדק בחיבור הנוכחי"
-            : "טרם אומת")
-        : clerkFrame()
-          ? "Travel Agent Bot · מחובר דרך Clerk"
-          : "דרך Travel Agent Bot · כניסה בדפדפן") +
+      (mode === "offline"
+        ? "מצב ללא אינטרנט · קריאה מהמאגר המקומי"
+        : db.config.gateway
+          ? "שירות עצמאי · " +
+            (partner?.url === db.config.gateway
+              ? "מחובר ומאומת אוטומטית"
+              : "טרם אומת")
+          : clerkFrame()
+            ? "Travel Agent Bot · מחובר אוטומטית דרך Clerk"
+            : "דרך Travel Agent Bot · חיבור אוטומטי בדפדפן") +
       "</span>",
     nav("integrations", "הגדרת חיבורים"),
   );
@@ -117,14 +135,25 @@ function livePanel(k) {
       box(
         "מקור השירותים",
         sourceLine() +
-          `<div id="connectSettings" class="stack"><p>בחרו את שירותי מערכת הנסיעות או כתובת שירות עצמאית של המשרד. הבחירה נשמרת למשרד. לא מתבצע מעבר אוטומטי בין המקורות.</p><label>כתובת HTTPS של שירות עצמאי<input type="url" dir="ltr" id="gateway" autocomplete="off" value="${e(db.config.gateway || "")}"></label><small>הזינו כתובת ללא מפתח או פרמטרים. אסימון קצר מועד נדרש רק אם השרת שלכם דורש זאת. הוא נשמר בזיכרון החלון בלבד.</small><label>אסימון זמני לשרת המשרד<input autocomplete="off" type="password" id="partnerToken"></label>${row(b("בדיקת שירות עצמאי", "live:verify"), ...(remote.role === "agent" ? [] : [b("הפעלת השירות שנבדק", "live:custom"), b("שימוש ב־Travel Agent Bot", "live:managed")]))}<details><summary>ממשק לשירות עצמאי</summary><p dir="ltr" class="pre">POST JSON {kind, data, id} · Bearer token optional. Health check {kind:"health"} → {ok:true, services:["search","assistant","brief","mail","calendar"]}. Search accepts destination, origin, from, to, start, end, adults, ages, modules, currency and notes. Return {text,status,ref}. Mail and calendar require a provider confirmation status. Allow only this site origin.</p></details></div>`,
+          line(
+            "חיבור אוטומטי בכניסה ל־Travel Agent Bot",
+            b(
+              get("bth-independent", false) ? "כבוי · הפעלה אוטומטית" : "פעיל · לכיבוי",
+              "live:autoconnect",
+            ),
+          ) +
+          `<div id="connectSettings" class="stack"><p>בחרו את שירותי מערכת הנסיעות או כתובת שירות עצמאית של המשרד. בחיבור מתוך Travel Agent Bot פעולות חיפוש, אבחון ועוזר רצות אוטומטית ללא חלונות קופצים.</p><label>כתובת HTTPS של שירות עצמאי<input type="url" dir="ltr" id="gateway" autocomplete="off" value="${e(db.config.gateway || "")}"></label><small>הזינו כתובת ללא מפתח או פרמטרים. אסימון קצר מועד נדרש רק אם השרת שלכם דורש זאת. הוא נשמר בזיכרון החלון בלבד.</small><label>אסימון זמני לשרת המשרד<input autocomplete="off" type="password" id="partnerToken"></label>${row(b("בדיקת שירות עצמאי", "live:verify"), ...(remote?.role === "agent" ? [] : [b("הפעלת השירות שנבדק", "live:custom"), b("שימוש ב־Travel Agent Bot", "live:managed")]))}<details><summary>ממשק לשירות עצמאי</summary><p dir="ltr" class="pre">POST JSON {kind, data, id} · Bearer token optional. Health check {kind:"health"} → {ok:true, services:["search","assistant","brief","mail","calendar"]}. Search accepts destination, origin, from, to, start, end, adults, ages, modules, currency and notes. Return {text,status,ref}. Mail and calendar require a provider confirmation status. Allow only this site origin.</p></details></div>`,
       ) +
       box(
         "שירותי המשרד",
         line(
-          "Supabase · " + remote.office.title,
+          "Supabase · " + (remote?.office?.title || "מאגר אופליין מקומי"),
           b("רענון מהשרת", "reloadCloud"),
         ) +
+          line(
+            "עותקים ומסמכים ללא אינטרנט (IndexedDB)",
+            nav("offline", "ניהול וסנכרון אופליין"),
+          ) +
           line(
             "Google / Microsoft · דואר ויומן",
             ext(botSite + "/agent/connections#personal", "ניהול חיבור אישי"),
@@ -155,13 +184,18 @@ function livePanel(k) {
             field("liveTo", "קוד שדה נחיתה לטיסה (IATA)"),
             field("liveStart", "יציאה", "date", c.v.icsDepart),
             field("liveEnd", "חזרה", "date", c.v.icsReturn),
-            field("liveAdults", "מבוגרים", "number"),
+            field(
+              "liveAdults",
+              "מבוגרים",
+              Array.from({ length: 9 }, (_, i) => String(i + 1)),
+              "2",
+            ),
             field("liveKids", "גיל כל ילד, מופרד בפסיק"),
             field(
               "liveCurrency",
               "מטבע",
-              ["USD", "EUR", "ILS"],
-              { "₪": "ILS", "€": "EUR", $: "USD" }[c.v.q3Curr],
+              ["ILS", "EUR", "USD", "GBP"],
+              { "₪": "ILS", "€": "EUR", $: "USD" }[c.v.q3Curr] || "ILS",
             ),
             field("liveNotes", "העדפות מאושרות לשיתוף ללא פרטי קשר"),
           ) +
@@ -216,7 +250,7 @@ function livePanel(k) {
     return box(
       "שערי ייחוס · Frankfurter",
       row(
-        field("costCurrency", "מטבע עלות הספק", ["USD", "EUR", "ILS"]),
+        field("costCurrency", "מטבע עלות הספק", ["USD", "EUR", "ILS", "GBP"]),
         b("משיכת שער עדכני", "live:fx"),
       ) +
         `<p class="sub">${e(c.data.rateInfo || "בדקו את שער העסקה של הספק לפני הפקת הצעה.")}</p>`,
@@ -233,6 +267,7 @@ function livePanel(k) {
       nav("offline"),
       nav("integrations"),
       nav("search"),
+      nav("retention", "שימור לקוחות"),
       nav("messages", "מייל ו־WhatsApp"),
       nav("ics", "יומן"),
     );
@@ -366,7 +401,288 @@ function keepAnswer(job, out) {
   if (c === target) go(current);
   showToast("תשובה התקבלה · " + caption(target));
 }
+async function directBotPost(path, data, id) {
+  const res = await fetch(path, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+      "x-travel-metering-id": id,
+    },
+    body: JSON.stringify(data),
+    cache: "no-store",
+  });
+  const raw = await res.text();
+  if (res.headers.get("content-type")?.includes("text/event-stream")) {
+    const lines = raw
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith("data:") && l.slice(5).trim().startsWith("{"));
+    for (const line of lines.reverse()) {
+      const evt = JSON.parse(line.slice(5));
+      if (evt.status === "error")
+        throw Error(String(evt.message || "החיפוש נכשל").slice(0, 500));
+      if (
+        evt.status === "completed" &&
+        typeof evt.result === "string" &&
+        evt.result.trim()
+      )
+        return {
+          text: evt.result.slice(0, 60000),
+          status: String(evt.proposalStatus || "completed").slice(0, 100),
+          ref: String(evt.requestId || "").slice(0, 150),
+        };
+    }
+    throw Error("לא התקבלו תוצאות מהספקים");
+  }
+  let out = null;
+  try {
+    out = JSON.parse(raw);
+  } catch {}
+  if (!res.ok || !out)
+    throw Error(
+      String(out?.error || "הבקשה לא אושרה. יש לבדוק את החיבור וההרשאות.").slice(0, 500),
+    );
+  return out;
+}
+async function runDirectClerkJob(job) {
+  const d = job.data;
+  if (job.kind === "brief" || job.kind === "assistant") {
+    showToast("מתחבר אוטומטית ל־Travel Agent Bot · מעבד בקשה…");
+    const extracted = await directBotPost(
+      "/api/agent/brief/extract",
+      { message: d.message, sources: [] },
+      job.id,
+    );
+    const h = extracted.handoff;
+    if (!h?.brief) throw Error("לא התקבל בריף תקין.");
+    if (job.kind === "assistant") {
+      const chat = await directBotPost(
+        "/api/agent/brief/chat",
+        {
+          message: String(d.question || "מה עדיין חסר בבריף?").slice(0, 2000),
+          source_bundle: String(d.message || "").slice(0, 6000),
+          clarifications: [],
+          history: [],
+          brief: h.brief,
+          issues: (h.issues || []).map((v) => ({
+            kind: v.kind,
+            field: v.field,
+            message: v.message,
+            origin: v.origin,
+          })),
+        },
+        job.id,
+      );
+      if (!chat.reply) throw Error("לא התקבלה תשובה מהעוזר.");
+      return { text: chat.reply, status: "reply" };
+    }
+    const f = h.brief;
+    return {
+      status: h.status || "ready",
+      text:
+        [
+          f.origin,
+          f.destination,
+          f.departure_date,
+          f.return_date,
+          ...(h.follow_up_questions || []),
+        ]
+          .filter(Boolean)
+          .join("\n") || "הבריף התקבל",
+      brief: {
+        origin: String(f.origin || ""),
+        destination: String(f.destination || ""),
+        start: String(f.departure_date || ""),
+        end: String(f.return_date || ""),
+        from: String(f.origin_iata || ""),
+        to: String(f.destination_iata || ""),
+      },
+    };
+  }
+  if (job.kind === "search") {
+    const modules = d.modules || [];
+    const wantsHotels = modules.includes("hotels");
+    const other = modules.filter((m) => m !== "hotels");
+    const tasks = [];
+    if (
+      wantsHotels &&
+      /^.+,[^,]+$/.test(String(d.hotelCity || "")) &&
+      d.adults >= 1 &&
+      d.adults <= 4 &&
+      d.ages.length <= 3
+    ) {
+      tasks.push(
+        (async () => {
+          const body = {
+            requestedModules: ["hotels"],
+            destination: String(d.hotelCity).trim(),
+            dateFrom: d.start,
+            dateTo: d.end,
+            currency: d.currency || "ILS",
+            adults: d.adults,
+            childAges: d.ages,
+            hotelRooms: [{ adults: d.adults, children: d.ages }],
+            hotelGuestNationality: "IL",
+          };
+          const prepared = await directBotPost(
+            "/api/innstant/hotels/prepare",
+            body,
+            job.id,
+          );
+          const s = prepared.stays?.[0];
+          if (
+            prepared.stays?.length !== 1 ||
+            !s?.destination?.id ||
+            s.checkIn !== body.dateFrom ||
+            s.checkOut !== body.dateTo
+          )
+            throw Error("NEEDS_POPUP");
+          const label = [
+            "Innstant",
+            s.destination.name,
+            s.destination.country,
+            s.checkIn,
+            s.checkOut,
+          ].join(" · ");
+          let resData = await directBotPost(
+            "/api/innstant/hotels/search",
+            {
+              operation: "search",
+              destinationId: s.destination.id,
+              destinationName: s.destination.name,
+              destinationCountry: s.destination.country,
+              checkIn: s.checkIn,
+              checkOut: s.checkOut,
+              currency: s.currency,
+              customerCountry: s.customerCountry,
+              rooms: s.rooms,
+              dedupeApprovedSearch: true,
+              ...s.limits,
+            },
+            job.id,
+          );
+          const ref = String(resData.sessionId || "");
+          if (!ref) throw Error("לא התקבל מזהה חיפוש מ־Innstant");
+          for (let i = 0; i < 10 && resData.pending === true; i++) {
+            await new Promise((r) => setTimeout(r, 2000));
+            const pr = await fetch(
+              "/api/innstant/hotels/search?sessionId=" + encodeURIComponent(ref),
+              { cache: "no-store", credentials: "same-origin" },
+            );
+            if (!pr.ok) break;
+            resData = await pr.json();
+          }
+          const offers = Array.isArray(resData.offers) ? resData.offers : [];
+          const lines = offers
+            .slice(0, 20)
+            .map((o, i) =>
+              [
+                `${i + 1}. ${String(o.hotelName || "מלון " + (o.hotelId || ""))}`,
+                String(o.room || ""),
+                String(o.board || ""),
+                typeof o.grossAmount === "number" && o.grossAmount > 0 && o.currency
+                  ? `${o.grossAmount} ${o.currency}`
+                  : "אין מחיר מאומת",
+                String(o.cancellation || "").slice(0, 250),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            );
+          return {
+            ref,
+            status:
+              lines.length && resData.completion === "complete"
+                ? "completed"
+                : "partial",
+            text: [
+              label,
+              resData.completion === "complete"
+                ? "הספק סיים את החיפוש"
+                : "תוצאות חלקיות",
+              lines.length
+                ? `מוצגות ${lines.length} הצעות חדרים`
+                : "לא התקבלו הצעות חדרים להצגה.",
+              ...lines,
+              "יש לאמת מחיר, זמינות ותנאי ביטול לפני הזמנה.",
+            ].join("\n"),
+          };
+        })(),
+      );
+    } else if (wantsHotels) {
+      throw Error("NEEDS_POPUP");
+    }
+    if (other.length) {
+      tasks.push(
+        directBotPost(
+          "/api/submit",
+          {
+            destination: d.destination,
+            origin: d.origin,
+            originAirport: d.from,
+            destinationAirport: d.to,
+            landingAirportManual: !!d.to,
+            dateFrom: d.start,
+            dateTo: d.end,
+            adults: d.adults,
+            children: d.ages.length,
+            childAges: d.ages,
+            currency: ["ILS", "EUR", "USD"].includes(d.currency)
+              ? d.currency
+              : "ILS",
+            requestedModules: other,
+            specialRequests: String(d.notes || "").slice(0, 600),
+            internalResearch: true,
+            consent: true,
+          },
+          job.id,
+        ),
+      );
+    }
+    const outcomes = await Promise.allSettled(tasks);
+    if (
+      outcomes.some(
+        (o) => o.status === "rejected" && o.reason?.message === "NEEDS_POPUP",
+      )
+    )
+      throw Error("NEEDS_POPUP");
+    const results = outcomes.map((o, i) =>
+      o.status === "fulfilled"
+        ? o.value
+        : {
+            text:
+              (wantsHotels && i === 0 ? "Innstant" : "מערכת הנסיעות") +
+              " · " +
+              (o.reason?.message || "החיפוש נכשל"),
+            status: "error",
+            ref: "",
+          },
+    );
+    return {
+      text: results.map((r) => r.text).join("\n\n"),
+      ref: results.map((r) => r.ref).filter(Boolean).join(" / "),
+      status: results.some((r) => r.status === "error" || r.status === "partial")
+        ? "partial"
+        : results[0].status,
+    };
+  }
+  throw Error("NEEDS_POPUP");
+}
+function openJobPopup(job) {
+  const win = window.open(
+    botSite + "/agent/travel-hub" + (clerkFrame() ? "?source=office" : ""),
+    "_blank",
+    "popup,width=940,height=840",
+  );
+  if (!win)
+    throw Error(
+      "הדפדפן חסם את החלון. פתחו את הפורטל בחלון עצמאי ואפשרו חלונות קופצים.",
+    );
+  pendingJob = { ...job, win };
+  showToast("עברו לחלון מערכת הנסיעות לבדיקת הבקשה ולאישור.");
+}
 function submitJob(kind, sub) {
+  if (mode === "offline" || !navigator.onLine)
+    throw Error("שירות זה דורש חיבור אינטרנט. המסמכים והמסלולים זמינים באופליין.");
   const data = jobData(kind, sub);
   if (pendingJob && !pendingJob.win?.closed)
     throw Error("סיימו או סגרו את חלון הבקשה הקודמת.");
@@ -395,17 +711,20 @@ function submitJob(kind, sub) {
     job.source = new URL(partner.url).hostname;
     return gatewayCall(partner, job).then((out) => keepAnswer(job, out));
   }
-  const win = window.open(
-    botSite + "/agent/travel-hub" + (clerkFrame() ? "?source=office" : ""),
-    "_blank",
-    "popup,width=940,height=840",
-  );
-  if (!win)
-    throw Error(
-      "הדפדפן חסם את החלון. פתחו את הפורטל בחלון עצמאי ואפשרו חלונות קופצים.",
-    );
-  pendingJob = { ...job, win };
-  showToast("עברו לחלון מערכת הנסיעות לבדיקת הבקשה ולאישור.");
+  if (clerkFrame() && ["brief", "assistant", "search"].includes(kind)) {
+    showToast("שולח אוטומטית ל־Travel Agent Bot…");
+    return runDirectClerkJob(job)
+      .then((out) => {
+        keepAnswer(job, out);
+        return flushCloud();
+      })
+      .catch((err) => {
+        if (err?.message === "NEEDS_POPUP") return openJobPopup(job);
+        showToast(err.message + " — פותח חלון Travel Agent Bot להשלמה");
+        return openJobPopup(job);
+      });
+  }
+  openJobPopup(job);
 }
 addEventListener("message", (ev) => {
   const job = pendingJob;
@@ -453,6 +772,16 @@ async function gatewayCall(p, job) {
 }
 async function liveAction(k, i) {
   if (jobNames[k]) return submitJob(k, i);
+  if (k === "autoconnect") {
+    const next = !get("bth-independent", false);
+    write("bth-independent", next);
+    showToast(
+      next
+        ? "חיבור אוטומטי בכניסה כובה — מוצג מסך כניסה ידני"
+        : "חיבור אוטומטי ל־Travel Agent Bot הופעל",
+    );
+    return go(current);
+  }
   if (k === "verify") {
     partner = null;
     const url = new URL($("gateway").value);

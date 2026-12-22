@@ -1,4 +1,4 @@
-const cacheKey = "brichka-locked-reader-v1",
+const cacheKey = "brichka-locked-reader-v2",
   reader = new URL("./offline.html", self.registration.scope).href;
 self.addEventListener("install", (event) =>
   event.waitUntil(

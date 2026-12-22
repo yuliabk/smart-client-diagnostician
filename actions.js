@@ -180,7 +180,7 @@ async function action(act) {
     case "auto":
       return autoAction(k);
     case "pack":
-      return makePack(k === "local");
+      return makePack(k);
     case "go":
       if (k === "assistant") {
         d.from = current;
