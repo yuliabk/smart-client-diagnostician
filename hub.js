@@ -440,7 +440,11 @@ function go(k, record = true) {
   }
   snapshot();
   bar();
-  $("extra").innerHTML = livePanel(k) + screenFor(k) + linkPanel(k);
+  // The Trip link sits beside the work it belongs to: under the search form (see livePanel) and high on the home screen.
+  $("extra").innerHTML =
+    k === "home"
+      ? livePanel(k) + linkPanel(k) + screenFor(k)
+      : livePanel(k) + screenFor(k) + (k === "search" ? "" : linkPanel(k));
   smartFields();
   liveTotals();
   if (cleanBefore.has(docKey(c))) c.updated = previousTime;
