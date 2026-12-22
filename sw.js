@@ -1,4 +1,4 @@
-const id = "brichka-shell-v5.6.0",
+const id = "brichka-shell-v5.6.1",
   files = [
     "./",
     "./index.html",

@@ -53,7 +53,7 @@ function journeyIndex([cities, air]) {
       add(name, { name, lat, lon, pop: 1 });
   const airport = (code) =>
     Object.hasOwn(air, code)
-      ? { name: code, lat: air[code][0], lon: air[code][1] }
+      ? { name: code, airport: true, lat: air[code][0], lon: air[code][1] }
       : null;
   function resolve(value, codes = false) {
     const raw = String(value || "")
@@ -276,7 +276,7 @@ function journeyPlan(x, index) {
 function journeyWorker(a, b, progress, owner) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(
-      new URL("roads-worker.js?v=560", document.baseURI),
+      new URL("roads-worker.js?v=561", document.baseURI),
     );
     const timer = setTimeout(
       () => finish(null, "תם זמן ההורדה, נסו מקטע קצר יותר"),
@@ -409,7 +409,13 @@ function drawJourney(job) {
   };
   for (const issue of j.issues) add(issue);
   for (const item of j.maps) {
-    const caption = item.label + " · " + item.title;
+    const caption =
+      item.label +
+      " · " +
+      item.title +
+      (item.meters && (item.a.airport || item.b.airport)
+        ? " · נקודת גישה משוערת לשדה"
+        : "");
     if (!item.data) {
       add(caption + " · " + (item.error || "בהמתנה"));
       continue;

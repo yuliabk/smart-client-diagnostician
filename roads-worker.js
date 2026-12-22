@@ -704,6 +704,7 @@ async function worldRoads(a, b, progress) {
   ids.clear();
   const roads = {
     world: true,
+    airports: [...(a.airport ? [from] : []), ...(b.airport ? [to] : [])],
     ways: valid,
     points,
     rules,
@@ -771,7 +772,7 @@ async function worldRoads(a, b, progress) {
   return area;
 }
 if (typeof importScripts !== "undefined") {
-  importScripts("driving.js?v=560");
+  importScripts("driving.js?v=561");
   self.onmessage = async ({ data: { a, b } }) => {
     try {
       const area = await worldRoads(a, b, (progress) =>

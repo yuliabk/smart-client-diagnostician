@@ -259,7 +259,10 @@ function roadLocation(a, b, p, m) {
   const point = [a[0] + t * dx, a[1] + t * dy];
   return { t, point, d: m * Math.hypot(point[0] - p[0], point[1] - p[1]) };
 }
-function drivingGraph({ ways, points, rules, world = false }, m) {
+function drivingGraph(
+  { ways, points, rules, world = false, airports = [] },
+  m,
+) {
   const edges = [],
     out = new Map(),
     limits = new Map();
@@ -305,7 +308,11 @@ function drivingGraph({ ways, points, rules, world = false }, m) {
         (r.via === -1 || r.via === e.v) && r.targets.includes(f.id) !== r.only,
     );
   }
-  function near(p, heading, limit) {
+  function near(p, heading, limit, expand = false) {
+    // Airport reference points can sit between runways. Never expand a live GPS fix.
+    const airport =
+      world && expand && airports.some((q) => q[0] === p[0] && q[1] === p[1]);
+    if (airport) limit = 3000;
     let best = Infinity;
     const choices = [];
     for (const e of edges) {
@@ -317,6 +324,7 @@ function drivingGraph({ ways, points, rules, world = false }, m) {
           p[1] > Math.max(e.a[1], e.b[1]) + limit / m)
       )
         continue;
+      if (airport && (e.speed < 20 || e.speed > 50 || e.round)) continue;
       const hit = roadLocation(e.a, e.b, p, m);
       if (hit.d > limit) continue;
       const diff = Number.isFinite(heading)
@@ -327,11 +335,20 @@ function drivingGraph({ ways, points, rules, world = false }, m) {
       if (rank < best) best = rank;
       choices.push({ ...hit, rank, e });
     }
-    return choices.filter((v) => v.rank <= best + 2.5);
+    return expand ? choices : choices.filter((v) => v.rank <= best + 2.5);
   }
-  function route(a, b, heading, tracking = false) {
-    const from = near(a, heading, tracking ? 45 : world ? 650 : 105),
-      to = near(b, null, world ? 650 : 105);
+  function route(a, b, heading, tracking = false, expand = false) {
+    const retry = () => route(a, b, heading, tracking, true);
+    const canRetry = world && !expand && distance(a, b) > 1600;
+    const gapCost = expand ? 1 : 5;
+    const from = near(
+        a,
+        heading,
+        tracking ? 45 : world ? 650 : 105,
+        expand && !tracking,
+      ),
+      to = near(b, null, world ? 650 : 105, expand);
+    if (canRetry && (!from.length || !to.length)) return retry();
     if (!from.length || !to.length)
       throw Error("אין כביש מתאים ליד המוצא או היעד. בחרו נקודה על כביש זמין.");
     const targets = new Map(to.map((t) => [t.e, t])),
@@ -373,7 +390,7 @@ function drivingGraph({ ways, points, rules, world = false }, m) {
       const t = targets.get(e),
         frac = parent ? 0 : source.t;
       if (t && t.t >= frac) {
-        const total = at + ((t.t - frac) * e.len) / e.speed + t.d / 5;
+        const total = at + ((t.t - frac) * e.len) / e.speed + t.d / gapCost;
         if (total < minimum) {
           minimum = total;
           winner = { e, parent, source, t };
@@ -381,7 +398,7 @@ function drivingGraph({ ways, points, rules, world = false }, m) {
       }
       push(e, at + ((1 - frac) * e.len) / e.speed, parent, source);
     }
-    for (const v of from) visit(v.e, v.rank / 5, null, v);
+    for (const v of from) visit(v.e, v.rank / gapCost, null, v);
     while (queue.length) {
       const { e, c } = pop();
       if (c >= minimum) break;
@@ -395,6 +412,7 @@ function drivingGraph({ ways, points, rules, world = false }, m) {
             prev.get(e).source,
           );
     }
+    if (!winner && canRetry) return retry();
     if (!winner)
       throw Error(
         "אין מסלול נהיגה מחובר בכיוון המותר. נסו אזור מורחב או נקודות אחרות.",
