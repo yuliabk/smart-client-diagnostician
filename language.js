@@ -1,5 +1,24 @@
-const translationRows = `הטיול ב־Travel Agent Bot|Trip in Travel Agent Bot|Поездка в Travel Agent Bot
-המשך ב־Travel Agent Bot|Continue in Travel Agent Bot|Продолжить в Travel Agent Bot
+const translationRows = `הטיול המלא|Full trip|Вся поездка
+פתיחת הטיול המלא|Open the full trip|Открыть поездку
+שירותי נסיעה|Travel services|Услуги
+לקוחות ופניות|Clients and requests|Клиенты и заявки
+חיבורים וכלים|Connections and tools|Подключения
+טיסות|Flights|Авиабилеты
+מלונות|Hotels|Отели
+רכב|Car rental|Аренда авто
+מסלול|Itinerary|Маршрут
+אטרקציות|Attractions|Экскурсии
+מסעדות|Restaurants|Рестораны
+בקשה חדשה עם AI|New AI request|Новый запрос с AI
+לקוחות|Clients|Клиенты
+תיבת פניות|Inbox|Входящие
+טיולים שמורים|Saved trips|Сохранённые поездки
+חיבור מייל ויומן|Mail and calendar|Почта и календарь
+חוזים וקודי שותפים|Contracts and codes|Договоры и коды
+מעקבי מחירים|Price watches|Отслеживание цен
+אפליקציה לנוסע|Traveler app|Приложение туриста
+כל השירותים|All services|Все услуги
+האזור האישי|My account|Личный кабинет
 אפשרויות נוספות|More options|Другие действия
 הפעלת החיבור|Turn the link on|Включить связь
 חיבור לטיול קיים|Link an existing trip|Связать с поездкой

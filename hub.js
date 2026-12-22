@@ -39,6 +39,19 @@ const sections = {
   messages: "תקשורת ושיווק",
   reports: "כלים והגדרות",
 };
+// Places outside the office frame: searches, clients and connections. The site hands over the list, so both menus match.
+const siteMenu = () => {
+  try {
+    return (clerkFrame() && parent.travelHubMenu) || [];
+  } catch {
+    return [];
+  }
+};
+const siteItem = (key) => siteMenu().flatMap((g) => g.items).find((i) => i.key === key);
+const siteNav = (key, cls) => {
+  const i = siteItem(key);
+  return i ? b(i.label, "site:" + key, cls) : "";
+};
 const modules = Object.keys(labels),
   flows = [
     "diagnostician",
@@ -292,6 +305,16 @@ function syncCustom() {
     }
   }
 }
+const siteRail = () =>
+  siteMenu()
+    .map(
+      (g) =>
+        `<small>${e(g.title)}</small>` +
+        g.items
+          .map((i) => `<button title="${e(i.label)}" data-act="site:${e(i.key)}"><i>${e(i.icon)}</i><span>${e(i.label)}</span></button>`)
+          .join(""),
+    )
+    .join("");
 function bar() {
   syncCustom();
   document.body.classList.toggle("dark", !!prefs.dark);
@@ -304,6 +327,7 @@ function bar() {
     order
       .map(
         (k) =>
+          (k === "app7" ? siteRail() : "") +
           (sections[k] ? `<small>${sections[k]}</small>` : "") +
           `<button title="${e(nameOf(k))}" data-act="go:${k}" class="${k === current ? "current" : ""}"><i>${icon(k)}</i><span>${e(nameOf(k))}</span></button>`,
       )
@@ -468,6 +492,7 @@ function go(k, record = true) {
     ) +
     "<small>Powered by BRICHKA AI · Travel Hub 4.1</small>";
   document.title = "Brichka AI | TRAVEL HUB";
+  shareCase();
   translateUI(document.body);
   window.scrollTo(0, 0);
 }
@@ -510,6 +535,7 @@ function startHub() {
     c.updated = Date.now();
     save();
     liveTotals();
+    queueShare();
   });
   document.addEventListener("click", (ev) => {
     let el = ev.target.closest("[data-act]");

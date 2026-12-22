@@ -49,7 +49,7 @@ async function startGate() {
     `<div class="auth-card"><div class="auth-logo"><img src="brand.png" alt="Brichka AI"><b dir="ltr">BRICHKA AI <span>TRAVEL HUB</span></b></div>${content}</div>`;
   if (clerkFrame()) {
     $("authGate").innerHTML = wrap(
-      "<h1>כניסה דרך Clerk</h1><p>בודקים את הרשאת המשרד ומתחברים אוטומטית ל־Travel Agent Bot…</p>",
+      "<h1>כניסה דרך Clerk</h1><p>בודקים את הרשאת המשרד ופותחים את המשרד…</p>",
     );
     try {
       await openRemote();
@@ -93,7 +93,7 @@ async function startGate() {
     return;
   }
   $("authGate").innerHTML =
-    wrap(`<h1>כניסה למשרד הנסיעות</h1><p>תיקי לקוחות, חיפוש נסיעות, הצעות, מסמכים ומעקב עם חיבור אוטומטי ל־Travel Agent Bot.</p><a class="btn main" href="${botSite}/agent/travel-office?tool=${encodeURIComponent(tool)}" target="_blank" rel="noopener noreferrer">כניסה אוטומטית עם Travel Agent Bot ↗</a><small>הכניסה נפתחת בחלון מאובטח עם חשבון Clerk.</small>
+    wrap(`<h1>כניסה למשרד הנסיעות</h1><p>תיקי לקוחות, חיפוש נסיעות, הצעות, מסמכים ומעקב עם חיבור אוטומטי לשירותי הנסיעה.</p><a class="btn main" href="${botSite}/agent/travel-office?tool=${encodeURIComponent(tool)}" target="_blank" rel="noopener noreferrer">כניסה אוטומטית עם TRAVEL HUB ↗</a><small>הכניסה נפתחת בחלון מאובטח עם חשבון Clerk.</small>
  <div class="row">${b("פתיחת תיקים שמורים (ללא אינטרנט)", "openOffline")}<a class="btn" href="./offline.html" target="_blank" rel="noopener">קורא אופליין במכשיר</a></div><details ${location.hash === "#cloud" ? "open" : ""}><summary>כניסה עצמאית למשרד</summary><div class="stack"><p>לבעלי חשבון משרד עצמאי מאושר. בהרשמה ראשונה נדרש אימות דוא״ל.</p><label>דוא״ל<input id="mail" type="email" autocomplete="username" dir="ltr"></label><label>סיסמה<input id="pwd" type="password" autocomplete="current-password" dir="ltr"></label>${row(b("כניסה", "login", "main"), b("הרשמה", "signup"))}<div role="status" id="authMsg"></div></div></details><small>כניסה למורשים בלבד · תיקים ומסמכים נשמרים בדאטה-בייס ומסונכרנים לאופליין</small>`);
   $("pwd").onkeydown = (ev) => {
     if (ev.key === "Enter")
@@ -111,8 +111,8 @@ function sourceLine() {
               ? "מחובר ומאומת אוטומטית"
               : "טרם אומת")
           : clerkFrame()
-            ? "Travel Agent Bot · מחובר אוטומטית דרך Clerk"
-            : "דרך Travel Agent Bot · חיבור אוטומטי בדפדפן") +
+            ? "שירותי הנסיעה מחוברים"
+            : "שירותי הנסיעה · חיבור אוטומטי בדפדפן") +
       "</span>",
     nav("integrations", "הגדרת חיבורים"),
   );
@@ -125,13 +125,13 @@ function livePanel(k) {
         "מקור השירותים",
         sourceLine() +
           line(
-            "חיבור אוטומטי בכניסה ל־Travel Agent Bot",
+            "חיבור אוטומטי לשירותי הנסיעה",
             b(
               get("bth-independent", false) ? "כבוי · הפעלה אוטומטית" : "פעיל · לכיבוי",
               "live:autoconnect",
             ),
           ) +
-          `<div id="connectSettings" class="stack"><p>בחרו את שירותי מערכת הנסיעות או כתובת שירות עצמאית של המשרד. בחיבור מתוך Travel Agent Bot פעולות חיפוש, אבחון ועוזר רצות אוטומטית ללא חלונות קופצים.</p><label>כתובת HTTPS של שירות עצמאי<input type="url" dir="ltr" id="gateway" autocomplete="off" value="${e(db.config.gateway || "")}"></label><small>הזינו כתובת ללא מפתח או פרמטרים. אסימון קצר מועד נדרש רק אם השרת שלכם דורש זאת. הוא נשמר בזיכרון החלון בלבד.</small><label>אסימון זמני לשרת המשרד<input autocomplete="off" type="password" id="partnerToken"></label>${row(b("בדיקת שירות עצמאי", "live:verify"), ...(remote?.role === "agent" ? [] : [b("הפעלת השירות שנבדק", "live:custom"), b("שימוש ב־Travel Agent Bot", "live:managed")]))}<details><summary>ממשק לשירות עצמאי</summary><p dir="ltr" class="pre">POST JSON {kind, data, id} · Bearer token optional. Health check {kind:"health"} → {ok:true, services:["search","assistant","brief","mail","calendar"]}. Search accepts destination, origin, from, to, start, end, adults, ages, modules, currency and notes. Return {text,status,ref}. Mail and calendar require a provider confirmation status. Allow only this site origin.</p></details></div>`,
+          `<div id="connectSettings" class="stack"><p>בחרו את שירותי מערכת הנסיעות או כתובת שירות עצמאית של המשרד. בכניסה דרך האתר פעולות חיפוש, אבחון ועוזר רצות אוטומטית ללא חלונות קופצים.</p><label>כתובת HTTPS של שירות עצמאי<input type="url" dir="ltr" id="gateway" autocomplete="off" value="${e(db.config.gateway || "")}"></label><small>הזינו כתובת ללא מפתח או פרמטרים. אסימון קצר מועד נדרש רק אם השרת שלכם דורש זאת. הוא נשמר בזיכרון החלון בלבד.</small><label>אסימון זמני לשרת המשרד<input autocomplete="off" type="password" id="partnerToken"></label>${row(b("בדיקת שירות עצמאי", "live:verify"), ...(remote?.role === "agent" ? [] : [b("הפעלת השירות שנבדק", "live:custom"), b("שימוש בשירותי TRAVEL HUB", "live:managed")]))}<details><summary>ממשק לשירות עצמאי</summary><p dir="ltr" class="pre">POST JSON {kind, data, id} · Bearer token optional. Health check {kind:"health"} → {ok:true, services:["search","assistant","brief","mail","calendar"]}. Search accepts destination, origin, from, to, start, end, adults, ages, modules, currency and notes. Return {text,status,ref}. Mail and calendar require a provider confirmation status. Allow only this site origin.</p></details></div>`,
       ) +
       box(
         "שירותי המשרד",
@@ -145,7 +145,7 @@ function livePanel(k) {
           ) +
           line(
             "Google / Microsoft · דואר ויומן",
-            ext(botSite + "/agent/connections#personal", "ניהול חיבור אישי"),
+            siteNav("personal") || ext(botSite + "/agent/connections#personal", "ניהול חיבור אישי"),
           ) +
           line("WhatsApp · פתיחת שיחה עם טקסט מוכן", "שליחה ידנית באפליקציה") +
           line(
@@ -154,6 +154,9 @@ function livePanel(k) {
           ) +
           line("גבייה · רישום תקבולים בלבד", "אין סליקה"),
       ) +
+      (siteMenu().length
+        ? box("לקוחות, פניות וחוזים", row(...["clients", "inbox", "trips", "contracts", "prices", "watcher"].map((k) => siteNav(k))))
+        : "") +
       box("היסטוריית שירותים בתיק", serviceResults())
     );
   if (k === "search")
@@ -194,7 +197,11 @@ function livePanel(k) {
             b("מלונות", "live:search:hotels", "main"),
             b("בניית מסלול", "live:search:itinerary", "main"),
             b("טיסות ומלונות", "live:search:both"),
-          ),
+          ) +
+          (siteMenu().length
+            ? "<p>שירותים נוספים ומסכי חיפוש מלאים, עם פרטי התיק:</p>" +
+              row(...["cars", "attractions", "restaurants", "flights", "hotels", "itinerary"].map((k) => siteNav(k)))
+            : ""),
       ) + linkPanel(k) + box("תשובות שהתקבלו", serviceResults())
     );
   if (k === "app7" || k === "compare" || k === "assistant")
@@ -443,7 +450,7 @@ async function directBotPost(path, data, id) {
 async function runDirectClerkJob(job) {
   const d = job.data;
   if (job.kind === "brief" || job.kind === "assistant") {
-    showToast("מתחבר אוטומטית ל־Travel Agent Bot · מעבד בקשה…");
+    showToast("מעבדים את הבקשה…");
     const extracted = await directBotPost(
       "/api/agent/brief/extract",
       { message: d.message, sources: [] },
@@ -730,7 +737,7 @@ function submitJob(kind, sub) {
     id: uid(),
     target: c.id,
     office: remote.office.id,
-    source: "Travel Agent Bot",
+    source: "TRAVEL HUB",
     data,
   };
   if (db.config.gateway) {
@@ -751,7 +758,7 @@ function submitJob(kind, sub) {
     return gatewayCall(partner, job).then((out) => keepAnswer(job, out));
   }
   if (clerkFrame() && ["brief", "assistant", "search"].includes(kind)) {
-    showToast("שולח אוטומטית ל־Travel Agent Bot…");
+    showToast("הבקשה נשלחה. ממתינים לתשובה…");
     return runLinkedJob(job, c)
       .then((out) => {
         keepAnswer(job, out);
@@ -818,7 +825,7 @@ async function liveAction(k, i) {
     showToast(
       next
         ? "חיבור אוטומטי בכניסה כובה — מוצג מסך כניסה ידני"
-        : "חיבור אוטומטי ל־Travel Agent Bot הופעל",
+        : "החיבור האוטומטי לשירותי הנסיעה הופעל",
     );
     return go(current);
   }

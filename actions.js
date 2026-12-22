@@ -185,6 +185,8 @@ async function action(act) {
         d.context = nameOf(current);
       }
       return go(k);
+    case "site":
+      return openSite(k);
     case "transfer":
       return modal(
         "העברת התיק לכלי אחר",

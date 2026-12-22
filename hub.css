@@ -502,7 +502,7 @@ small,
 }
 #toast {
   position: fixed;
-  bottom: 20px;
+  bottom: 92px;
   left: 20px;
   z-index: 90;
   max-width: 86vw;

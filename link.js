@@ -1,5 +1,5 @@
 "use strict";
-// Two-way link between the open case and a saved Trip in Travel Agent Bot.
+// Two-way link between the open case and its saved Trip.
 // The server compares three versions: last agreed, this case, and the Trip.
 const linkFields = {
   destination: "יעד",
@@ -183,6 +183,7 @@ async function syncLink(x, { create = false, choice, trip } = {}) {
   } finally {
     linkBusy = false;
     paintLink();
+    shareCase();
   }
 }
 // Makes sure the case has its Trip, without asking the agent for anything. Returns the Trip id or null.
@@ -195,23 +196,26 @@ async function ensureTrip(x) {
   if (err) throw Error(err);
   return linkOf(x)?.trip || null;
 }
-// One way to the bot, always in the same window: to this case's Trip, or to the workspace when there is no Trip yet.
+// Every search, client and connection screen opens in this same window, inside the Travel Hub menu.
+// The case is saved first. A travel service opens inside this case's Trip when the case has one.
 let leaving = false;
-async function openInBot(service) {
-  if (!clerkFrame()) return window.open(botSite + "/agent", "_blank", "noopener");
+async function openInBot(service, path) {
+  if (!clerkFrame()) return window.open(botSite + (path || "/agent"), "_blank", "noopener");
   if (leaving) return;
   leaving = true;
   try {
     save();
     await flushCloud();
-    showToast("עוברים ל־Travel Agent Bot…");
-    const trip = await ensureTrip(c);
+    showToast("התיק נשמר. פותחים…");
+    const trip = path && !service ? null : await ensureTrip(c);
+    if (!trip && !path)
+      throw Error(c.data.linkOff ? "החיבור לטיול כבוי בתיק הזה." : linkErrors.missing_facts);
     // The new link itself is part of the case, so it is saved before leaving.
     await flushCloud();
     parent.location.assign(
       parent.location.origin +
         (!trip
-          ? "/agent"
+          ? path
           : service
             ? "/book?continue=" + encodeURIComponent(trip) + "&add=" + encodeURIComponent(service)
             : "/dashboard/trips/" + encodeURIComponent(trip)),
@@ -221,6 +225,42 @@ async function openInBot(service) {
   } finally {
     leaving = false;
   }
+}
+function openSite(key) {
+  const i = siteItem(key);
+  if (!i || !/^\/(?!\/)/.test(i.href)) return;
+  return openInBot(i.service, i.href);
+}
+// Tells the AI assistant which trip is on screen. Travel facts only: no name, phone or email.
+let shared = "",
+  shareTimer;
+function shareCase() {
+  if (!clerkFrame() || mode !== "cloud" || !c) return;
+  const f = linkFacts(c),
+    kids = f.ages === "none" ? 0 : f.ages ? f.ages.split(",").length : null,
+    trip = linkOf(c)?.trip || null,
+    detail = {
+      screen: "TRAVEL HUB · " + nameOf(current),
+      tripId: trip,
+      origin: f.origin || null,
+      destination: f.destination || null,
+      dateFrom: f.start || null,
+      dateTo: f.end || null,
+      adults: f.adults ? Number(f.adults) : null,
+      children: kids,
+    },
+    sign = JSON.stringify(detail);
+  if (sign === shared) return;
+  shared = sign;
+  try {
+    // An empty case must not leave the previous client's trip as the active request.
+    parent.sessionStorage.removeItem("travel-agent:active-request:v1");
+    parent.dispatchEvent(new parent.CustomEvent("travel:ai-context", { detail }));
+  } catch {}
+}
+function queueShare() {
+  clearTimeout(shareTimer);
+  shareTimer = setTimeout(shareCase, 800);
 }
 function queueLink(ms = 1500) {
   clearTimeout(linkTimer);
@@ -275,10 +315,10 @@ async function linkOpened() {
 }
 function linkBody() {
   if (!clerkFrame())
-    return "<p>החיבור לטיולים פועל בכניסה דרך Travel Agent Bot.</p>";
+    return "<p>החיבור לטיולים פועל בכניסה דרך האתר.</p>";
   const link = linkOf(c),
     note = linkNotes.get(c.id) || {};
-  const go = b("המשך ב־Travel Agent Bot", "link:go", "main"),
+  const go = b("פתיחת הטיול המלא", "link:go", "main"),
     warn = (t) => (t ? '<p class="warn">' + e(t) + "</p>" : ""),
     more = (...items) =>
       "<details><summary>אפשרויות נוספות</summary>" + row(...items) + "</details>";
@@ -304,7 +344,7 @@ function linkBody() {
       ? "צריך להחליט"
       : note.error
         ? "לא מסונכרן"
-        : "מחובר · שינוי כאן מתעדכן שם, ולהפך") +
+        : "מחובר · שינוי בתיק מתעדכן בטיול, ולהפך") +
     "</span></p>" +
     warn(note.error || note.text) +
     (note.search
@@ -319,7 +359,7 @@ function linkBody() {
 }
 function linkPanel(k) {
   return ["home", "cases", "search", "docs", "integrations", "diagnostician"].includes(k)
-    ? box("הטיול ב־Travel Agent Bot", '<div class="stack" id="linkBody">' + linkBody() + "</div>")
+    ? box("הטיול המלא", '<div class="stack" id="linkBody">' + linkBody() + "</div>")
     : "";
 }
 function paintLink() {
@@ -329,7 +369,7 @@ function askLink(x) {
   const list = linkNotes.get(x.id)?.conflicts || [];
   if (!list.length) return;
   modal(
-    "הפרטים שונים בשתי המערכות",
+    "הפרטים שונים בתיק ובטיול",
     "<p>" + e(caption(x)) + ". בחרו מה לשמור בכל שורה.</p>" +
       list
         .map(
@@ -340,9 +380,9 @@ function askLink(x) {
             f.field +
             '"><option value="">לא החלטתי</option><option value="hub">' +
             e(f.hub === "none" ? "ללא ילדים" : f.hub) +
-            ' · TRAVEL HUB</option><option value="bot">' +
+            ' · לפי התיק</option><option value="bot">' +
             e(f.bot === "none" ? "ללא ילדים" : f.bot) +
-            " · Travel Agent Bot</option></select></label>",
+            " · לפי הטיול</option></select></label>",
         )
         .join("") +
       b("שמירת הבחירה", "link:save", "main"),
@@ -359,7 +399,7 @@ async function linkAction(k, i) {
     if (!Object.keys(choice).length) throw Error("בחרו לפחות שורה אחת");
     closePop();
     await syncLink(x, { choice });
-    return showToast("הבחירה נשמרה בשתי המערכות");
+    return showToast("הבחירה נשמרה בתיק ובטיול");
   }
   if (k === "create") {
     const f = linkFacts(x);
@@ -374,7 +414,7 @@ async function linkAction(k, i) {
   if (k === "now") {
     await syncLink(x);
     const err = linkNotes.get(x.id)?.error;
-    return showToast(err || "שתי המערכות מסונכרנות");
+    return showToast(err || "התיק והטיול מסונכרנים");
   }
   if (k === "off") {
     if (!confirm("לנתק את התיק מהטיול? שום דבר לא יימחק.")) return;
