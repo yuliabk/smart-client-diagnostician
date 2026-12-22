@@ -259,7 +259,7 @@ function roadLocation(a, b, p, m) {
   const point = [a[0] + t * dx, a[1] + t * dy];
   return { t, point, d: m * Math.hypot(point[0] - p[0], point[1] - p[1]) };
 }
-function drivingGraph({ ways, points, rules }, m) {
+function drivingGraph({ ways, points, rules, world = false }, m) {
   const edges = [],
     out = new Map(),
     limits = new Map();
@@ -267,7 +267,10 @@ function drivingGraph({ ways, points, rules }, m) {
     if (!limits.has(way)) limits.set(way, []);
     limits.get(way).push({ via, targets, only });
   }
-  const distance = (a, b) => m * Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const distance = (a, b) =>
+    (world
+      ? 40075016 / 2 ** 26 / Math.cosh(Math.PI * (1 - (a[1] + b[1]) / 2 ** 26))
+      : m) * Math.hypot(a[0] - b[0], a[1] - b[1]);
   function edge(u, v, id, name, speed, round) {
     if (u < 0 || v < 0 || u === v) return;
     const a = points[u],
@@ -306,6 +309,14 @@ function drivingGraph({ ways, points, rules }, m) {
     let best = Infinity;
     const choices = [];
     for (const e of edges) {
+      if (
+        world &&
+        (p[0] < Math.min(e.a[0], e.b[0]) - limit / m ||
+          p[0] > Math.max(e.a[0], e.b[0]) + limit / m ||
+          p[1] < Math.min(e.a[1], e.b[1]) - limit / m ||
+          p[1] > Math.max(e.a[1], e.b[1]) + limit / m)
+      )
+        continue;
       const hit = roadLocation(e.a, e.b, p, m);
       if (hit.d > limit) continue;
       const diff = Number.isFinite(heading)
@@ -319,8 +330,8 @@ function drivingGraph({ ways, points, rules }, m) {
     return choices.filter((v) => v.rank <= best + 2.5);
   }
   function route(a, b, heading, tracking = false) {
-    const from = near(a, heading, tracking ? 45 : 105),
-      to = near(b, null, 105);
+    const from = near(a, heading, tracking ? 45 : world ? 650 : 105),
+      to = near(b, null, world ? 650 : 105);
     if (!from.length || !to.length)
       throw Error("אין כביש מתאים ליד המוצא או היעד. בחרו נקודה על כביש זמין.");
     const targets = new Map(to.map((t) => [t.e, t])),
@@ -434,6 +445,7 @@ function drivingGraph({ ways, points, rules }, m) {
       cumulative,
       seconds,
       gaps: [winner.source.d, winner.t.d],
+      ...(world ? { ids: chain.map((e) => e.id) } : {}),
     };
   }
   return { route, edges };

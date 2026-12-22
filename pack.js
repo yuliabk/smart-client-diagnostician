@@ -282,7 +282,10 @@ async function selectedMap(x) {
   if (activeStreetMap?.owner === x) return mapFor(x);
   try {
     const cached = await offlineVaultDB("cases", "get", x.id);
-    if (cached?.officeId && cached.officeId === remote?.office?.id)
+    if (
+      cached?.officeId &&
+      (mode === "offline" || cached.officeId === remote?.office?.id)
+    )
       return cached.streets || null;
   } catch {}
   return null;
@@ -302,14 +305,26 @@ async function buildCaseSnapshot(x) {
     versions: structuredClone(x.versions || []),
     styles: structuredClone(x.styles || []),
     questions: structuredClone(x.questions || []),
-    officeId: remote?.office?.id,
+    officeId:
+      mode === "offline"
+        ? (await offlineVaultDB("cases", "get", x.id))?.officeId
+        : remote?.office?.id,
     streets: await selectedMap(x),
+    journey:
+      typeof cachedJourney === "function"
+        ? activeJourney?.x === x &&
+          currentJourney(activeJourney) &&
+          activeJourney.value
+          ? activeJourney.value
+          : await cachedJourney(x)
+        : null,
     map: mapImg,
     groups: formatCaseGroups(x),
   };
 }
 let offlineSyncTimer;
 function queueOfflineSync() {
+  if (typeof scheduleJourney === "function") scheduleJourney();
   if (typeof indexedDB === "undefined") return;
   clearTimeout(offlineSyncTimer);
   offlineSyncTimer = setTimeout(() => {
@@ -369,6 +384,7 @@ function offlinePanel() {
     b("סנכרון מלא למכשיר", "pack:sync", "plain") +
     nav("docs", "מסמכים והזמנות", "plain") +
     "</div></section>" +
+    (typeof journeyPanel === "function" ? journeyPanel() : "") +
     (typeof streetPanel === "function" ? streetPanel() : "") +
     box(
       "גישה אוטומטית ללא אינטרנט (מסלולים, הזמנות, מפות ומסמכים)",
@@ -402,6 +418,7 @@ function offlinePanel() {
   );
 }
 function mountOffline() {
+  if (typeof setupJourney === "function") setupJourney();
   if (typeof setupArea === "function") setupArea();
   const p = $("worldMap");
   if (!p) return;
@@ -523,7 +540,15 @@ function packReader() {
         ? "מעודכן ל־" + new Date(timestamp).toLocaleString("he-IL") + " · "
         : "") + "קריאה מלאה ללא אינטרנט",
     );
-    if (pack.streets && typeof showNavigation === "function")
+    if (pack.journey?.maps?.length || pack.journey?.issues?.length) {
+      tag(root, "p", journeySummary(pack.journey));
+      for (const message of pack.journey.issues) tag(root, "p", message);
+      for (const m of pack.journey.maps)
+        if (!m.data) tag(root, "p", m.title + " · " + (m.error || "מפה חסרה"));
+    }
+    if (pack.journey?.maps?.some((i) => i.data))
+      stopNav = journeyViewer(tag(root, "div", ""), pack.journey, pack.streets);
+    else if (pack.streets && typeof showNavigation === "function")
       stopNav = showNavigation(tag(root, "div", ""), pack.streets);
     for (const [name, body] of pack.groups || []) {
       if (!body) continue;
@@ -634,6 +659,7 @@ function packReader() {
             {
               title: sc.title,
               streets: sc.streets,
+              journey: sc.journey,
               map: sc.map,
               groups: sc.groups,
               files: scFiles,
@@ -718,6 +744,9 @@ function readerHTML(pack) {
       roadTest,
       walkingGraph,
       showNavigation,
+      journeySummary,
+      journeyViewer,
+      loadJourneyArea,
       paintTrack,
       packKey,
       packDB,
@@ -727,6 +756,32 @@ function readerHTML(pack) {
       .join("\n") +
     "\npackReader();</script></html>"
   );
+}
+async function installTripReader() {
+  const sw = clerkFrame()
+    ? parent.navigator.serviceWorker
+    : navigator.serviceWorker;
+  if (!sw) throw Error("שמירה בדפדפן אינה זמינה. הורידו קובץ מוצפן.");
+  const registration = await sw.register(
+    new URL(clerkFrame() ? "offline-sw.js" : "sw.js", document.baseURI).href,
+  );
+  const worker = registration.installing || registration.waiting;
+  if (worker && worker.state !== "activated")
+    await new Promise((ok, bad) => {
+      const t = setTimeout(
+        () => bad(Error("ההתקנה לא הושלמה. נסו שוב")),
+        16000,
+      );
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "activated") {
+          clearTimeout(t);
+          ok();
+        } else if (worker.state === "redundant") {
+          clearTimeout(t);
+          bad(Error("הדפדפן לא התקין את הדף"));
+        }
+      });
+    });
 }
 async function makePack(modeOrLocal) {
   const x = c,
@@ -744,9 +799,12 @@ async function makePack(modeOrLocal) {
       if (info)
         info.textContent =
           "מסנכרנים תיק, מסלולים, הזמנות, מפות ומסמכים למכשיר…";
+      const sig = journeySignature(x);
+      const bundle = await startJourney(x);
+      if (x !== c || journeySignature(x) !== sig) throw Error("התיק השתנה");
       const count = await syncCaseOffline(x);
       if (info)
-        info.textContent = `התיק סונכרן בהצלחה ללא אינטרנט (${count} קבצים מוכנים במכשיר).`;
+        info.textContent = `התיק סונכרן בהצלחה ללא אינטרנט (${count} קבצים מוכנים במכשיר). ${journeySummary(bundle)}`;
       if (current === "docs") renderFiles(x);
       return;
     }
@@ -763,7 +821,19 @@ async function makePack(modeOrLocal) {
     const documents = (await tripFiles(x)).filter(
       (f) => tripMeta(x, f.id).status !== "ארכיון",
     );
+    const sig = journeySignature(x);
+    const bundle = await startJourney(x);
+    if (x !== c || journeySignature(x) !== sig) throw Error("התיק השתנה");
+    if (
+      bundle &&
+      (bundle.issues.length || bundle.maps.some((i) => !i.data)) &&
+      !confirm(
+        journeySummary(bundle) + " · לשמור את העותק עם המפות הזמינות בלבד?",
+      )
+    )
+      return;
     const payload = {
+      journey: bundle,
       id: Date.now(),
       open: !isEncrypted,
       title: caption(x),
@@ -815,31 +885,7 @@ async function makePack(modeOrLocal) {
     };
     if (c !== x) throw Error("המסך הוחלף");
     if (actionMode === "local") {
-      const sw = clerkFrame()
-        ? parent.navigator.serviceWorker
-        : navigator.serviceWorker;
-      if (!sw) throw Error("שמירה בדפדפן אינה זמינה. הורידו קובץ מוצפן.");
-      const registration = await sw.register(
-        new URL(clerkFrame() ? "offline-sw.js" : "sw.js", document.baseURI)
-          .href,
-      );
-      const worker = registration.installing || registration.waiting;
-      if (worker && worker.state !== "activated")
-        await new Promise((ok, bad) => {
-          const t = setTimeout(
-            () => bad(Error("ההתקנה לא הושלמה. נסו שוב")),
-            16000,
-          );
-          worker.addEventListener("statechange", () => {
-            if (worker.state === "activated") {
-              clearTimeout(t);
-              ok();
-            } else if (worker.state === "redundant") {
-              clearTimeout(t);
-              bad(Error("הדפדפן לא התקין את הדף"));
-            }
-          });
-        });
+      await installTripReader();
       await packDB("put", pack);
       if (info)
         info.textContent =
