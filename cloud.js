@@ -31,6 +31,7 @@ async function request(path, body, token) {
   return out;
 }
 async function rpc(op, data = {}) {
+  if (clerkFrame()) return officeRpc(op, data);
   if (!session) throw Error("נדרשת כניסה");
   if (session.expires_at * 1000 < Date.now() + 60000)
     session = await request("/auth/v1/token?grant_type=refresh_token", {
@@ -60,6 +61,7 @@ function dirtyCloud() {
 }
 function queueCloud() {
   if (blocked || !dirtyCloud()) return;
+  setSync("ממתין לשמירה בענן");
   clearTimeout(syncTimer);
   syncTimer = setTimeout(
     () =>
@@ -72,9 +74,13 @@ function queueCloud() {
 }
 async function flushCloud() {
   clearTimeout(syncTimer);
-  if (activeWrite) await activeWrite;
+  if (activeWrite) {
+    await activeWrite;
+    return flushCloud();
+  }
   if (blocked) throw Error("הסנכרון מושהה עקב התנגשות. ייצאו גיבוי ורעננו.");
   if (!dirtyCloud()) return;
+  setSync("שומר במשרד…");
   activeWrite = (async () => {
     for (const [key, value] of entries()) {
       const s = JSON.stringify(value);
@@ -84,15 +90,20 @@ async function flushCloud() {
         rev: rev.get(key) || 0,
         payload: JSON.parse(s),
       });
+      if (!Number.isInteger(result?.revision))
+        throw Error("לא התקבל אישור שמירה מהשרת");
       rev.set(key, result.revision);
       cached.set(key, s);
     }
   })();
   try {
     await activeWrite;
-    if ($("saved")) $("saved").textContent = "נשמר במשרד · " + caption(c);
+    if (!dirtyCloud())
+      setSync("נשמר במשרד · " + new Date().toLocaleTimeString("he-IL"));
+    else queueCloud();
   } catch (err) {
     if (err.message.includes("בחלון אחר")) blocked = true;
+    setSync("לא נשמר · " + err.message);
     throw err;
   } finally {
     activeWrite = null;
@@ -154,9 +165,11 @@ async function openRemote() {
   $("maEmbedContainer").classList.add("hidden");
   applyOfficeUI();
   renderMiniApps();
-  c = db.cases[0];
+  c = db.cases.sort((a, b) => b.updated - a.updated)[0];
   hydrate();
-  go("home");
+  document.body.classList.remove("locked");
+  $("authGate").replaceChildren();
+  go(initialTool());
 }
 const plans = ["Academy", "Basic", "Pro", "Agency", "Enterprise"];
 const presets = {
@@ -167,20 +180,6 @@ const presets = {
   Enterprise: [],
 };
 function cloudUI() {
-  if (mode === "demo") return box("סביבת תרגול", b("חזרה למשרד", "demo"));
-  if (mode === "local")
-    return (
-      box(
-        "כניסה למשרד משותף",
-        '<p>נדרשת כתובת שאושרה למשרד. בהרשמה ראשונה יש לאמת את הדוא״ל ולחזור לכאן לכניסה. המידע המקומי נשאר בדפדפן זה.</p><label>דוא״ל<input type="email" autocomplete="username" id="mail" dir="ltr"></label><label>סיסמה<input id="pwd" type="password" autocomplete="current-password" dir="ltr"></label>' +
-          row(b("כניסה", "login", "main"), b("הרשמה", "signup")) +
-          '<div id="authMsg" role="status"></div>',
-      ) +
-      box(
-        "העברת תיק מקומי",
-        "ייצאו תיק מקומי. לאחר כניסה, עברו לתיקי נסיעות ובחרו בייבוא תיק. תרגול נשמר בנפרד.",
-      )
-    );
   const admin = remote.role === "admin";
   return (
     box(
@@ -190,7 +189,7 @@ function cloudUI() {
         e(remote.office.plan),
         e(remote.role),
         b("סנכרון ורענון", "reloadCloud"),
-        b("יציאה", "logout"),
+        ...(clerkFrame() ? [] : [b("יציאה", "logout")]),
       ),
     ) +
     (admin
@@ -271,7 +270,6 @@ async function cloudAction(a, k) {
           output.textContent = "בדקו את הודעת האימות בדוא״ל וחזרו לכאן לכניסה.";
           return;
         }
-        save();
         session = user;
         await openRemote();
       } catch (err) {

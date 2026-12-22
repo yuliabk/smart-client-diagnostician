@@ -1,4 +1,4 @@
-const id = "brichka-shell-v2.0.1",
+const id = "brichka-shell-v3.0.0",
   files = [
     "./",
     "./index.html",
@@ -10,6 +10,7 @@ const id = "brichka-shell-v2.0.1",
     "./tools.js",
     "./actions.js",
     "./cloud.js",
+    "./live.js",
     "./language.js",
     "./manifest.webmanifest",
   ];

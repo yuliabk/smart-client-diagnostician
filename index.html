@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
+  <meta name="referrer" content="no-referrer">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Brichka AI | TRAVEL HUB</title>
@@ -55,8 +56,8 @@
     }
   </style>
 </head>
-<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
-  <aside id="rail"></aside><div id="shade" hidden></div><div id="desk" class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
+<body class="locked bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen">
+  <main id="authGate"><p>BRICHKA AI · כניסה למשרד</p></main><aside id="rail"></aside><div id="shade" hidden></div><div id="desk" class="max-w-6xl mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
     <div class="strip" id="top"></div><div id="tabs"></div><div id="titlebar"></div><div id="extra"></div>
     <header class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
       <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -214,11 +215,6 @@
                 אבחן פנייה והפק בריף
               </button>
               <button id="btnSaveLead" type="button" class="text-xs px-3 py-2 rounded-lg border border-[var(--border)] bg-[var(--background)]">שמור להיסטוריה</button>
-            </div>
-            <div class="pt-2 border-t border-[var(--card-border)] flex flex-wrap gap-1.5">
-              <button type="button" data-sample="family" class="sample-btn text-xs px-2.5 py-1 rounded-md border border-[var(--card-border)] soft-muted">דוגמה: משפחה לאיטליה</button>
-              <button type="button" data-sample="couple" class="sample-btn text-xs px-2.5 py-1 rounded-md border border-[var(--card-border)] soft-muted">דוגמה: זוג ליום נישואין</button>
-              <button type="button" data-sample="kosher" class="sample-btn text-xs px-2.5 py-1 rounded-md border border-[var(--card-border)] soft-muted">דוגמה: משפחה שומרת כשרות</button>
             </div>
           </div>
         </div>
@@ -617,7 +613,7 @@
   <div id="tail"></div><div id="toast" class="fixed bottom-4 left-4 z-50 hidden px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] shadow-lg"></div>
 
   <script>
-    let isolated = false;
+    let isolated = true;
     const hubStorage={getItem:k=>isolated?null:localStorage.getItem(k),setItem:(k,v)=>{if(!isolated)localStorage.setItem(k,v)},removeItem:k=>{if(!isolated)localStorage.removeItem(k)}};
     const DEFAULT_OFFICE = {
       name: 'Brichka AI',
@@ -638,12 +634,6 @@
 
     const FORM_STYLES = ['טבע ונופים','חופים ובטן-גב','עיר, תרבות ושופינג','קולינריה ויין','מפנק / בוטיק / יוקרה','רומנטי / זוגי','משפחתי ואטרקציות','הרפתקאות / אקסטרים','רוד-טריפ / טיול כוכב'];
     const DESTS = ['צפון איטליה','טוסקנה','דולומיטים','איטליה','רומא','מילאנו','סיציליה','יוון','כרתים','רודוס','לפקדה','סנטוריני','אתונה','תאילנד','פוקט','קוסמוי','בנגקוק','יפן','טוקיו','קיוטו','ספרד','ברצלונה','מדריד','טנריף','פורטוגל','ליסבון','שווייץ','אוסטריה','וינה','צרפת','פריז','לונדון','אנגליה','ארה״ב','ניו יורק','קליפורניה','קוסטה ריקה','מקסיקו','מלדיביים','זנזיבר','סיישל','דובאי','גאורגיה','קפריסין','קרואטיה','סלובניה','הולנד','אמסטרדם','היער השחור','פראג','בודפשט','איסלנד','נורווגיה','לפלנד','אירופה'];
-    const SAMPLES = {
-      family: { name: 'דנה', phone: '052-8412233', text: 'היי! אנחנו זוג + 2 ילדים (בני 6 ו-10), רוצים לטוס לצפון איטליה או יוון ביולי ל-8 ימים. אוהבים שילוב של טבע, אגמים וקצת חופים, תקציב סביב 25,000 ש״ח. גמישים ביומיים-שלושה.' },
-      couple: { name: 'רועי', phone: '054-7129900', text: 'שלום, מחפשים חופשה זוגית ליום נישואין באוקטובר, משהו מפנק ורומנטי באירופה עם אוכל טוב ומלון בוטיק. אין לנו עדיין יעד סגור.' },
-      kosher: { name: 'מיכל', phone: '058-6014422', text: 'שלום, משפחה שומרת כשרות ושבת (זוג + 3 ילדים בני 4, 9, 14). חושבים על שווייץ או אוסטריה בסוכות ל-7 לילות, מעדיפים טיסה ישירה ורכב שכור. תאריכים קשיחים.' }
-    };
-
     const state = {
       page: 'diagnostician',
       inputMode: 'form',
@@ -735,7 +725,7 @@
       state.office.webAppUrl = $('cfgWebAppUrl').value.trim();
       try { hubStorage.setItem(STORAGE_OFFICE, JSON.stringify(state.office)); } catch {}
       applyOfficeUI(); renderOutputs();
-      if(window.syncCustom)save();if (feedback) showToast('הגדרות המשרד נשמרו!');
+      if(window.syncCustom)save();if (feedback) showToast('הגדרות המשרד עודכנו. בדקו את חיווי השמירה בענן.');
     }
 
     function renderAgentHeader(editing = false) {
@@ -1016,11 +1006,7 @@
       state.questions = genQuestions(state.fields, raw);
       renderReadiness(); renderQuestions(); renderOutputs(); showToast('הפנייה אובחנה!');
     };
-    $('btnSaveLead').onclick = () => { saveCurrentLead(); showToast('נשמר בהיסטוריה'); };
-    document.querySelectorAll('.sample-btn').forEach(b => b.onclick = () => {
-      const s = SAMPLES[b.dataset.sample]; $('clientName').value = s.name; $('clientPhone').value = s.phone;
-      $('rawInquiry').value = s.text; $('charCount').textContent = `${s.text.length} תווים`; $('btnAnalyze').click();
-    });
+    $('btnSaveLead').onclick = () => { saveCurrentLead(); showToast('נוסף להיסטוריית המפגש'); };
     $('btnAddQuestion').onclick = () => {
       const v = $('customQuestionInput').value.trim(); if (!v) return;
       state.questions.push({ id:'q_'+Date.now(), category:'מותאם', text:v, checked:true });
@@ -1474,5 +1460,5 @@
     setPage('diagnostician'); setMaTab('directory'); setInputMode('form'); setActiveTab('whatsapp');
     renderReadiness(); renderHistory(); recalcApp3(); buildIcsPaymentMsg();
   </script>
-<dialog id="pop"></dialog><script src="hub.js"></script><script src="tools.js"></script><script src="actions.js"></script><script src="cloud.js"></script><script src="language.js"></script><script>startHub()</script></body>
+<dialog id="pop"></dialog><script src="hub.js"></script><script src="tools.js"></script><script src="actions.js"></script><script src="cloud.js"></script><script src="language.js"></script><script src="live.js"></script><script>startHub()</script></body>
 </html>

@@ -4,6 +4,7 @@ const labels = {
   cases: "▤|תיקי נסיעות|Trip files|Поездки",
   diagnostician: "◎|מאבחן לקוח חכם|Client intake|Анкета",
   leads: "◴|לידים ומעקב|Leads|Заявки",
+  search: "⌕|חיפוש נסיעות|Travel search|Поиск поездок",
   app7: "✈|מחקר יעד ומסלול|Itinerary|Маршрут",
   compare: "⇄|השוואת ספקים|Compare offers|Сравнение",
   app3: "◇|הצעת מחיר|Quote|Предложение",
@@ -26,6 +27,7 @@ const labels = {
   "client-form": "☑|שאלון Google|Google Form|Google Анкета",
   hub: "↗|קבצי משרד|Workspace|Файлы",
   settings: "⚙|הגדרות|Settings|Настройки",
+  integrations: "↔|חיבורים|Connections|Подключения",
   cloud: "☁|חשבון ומשרדים|Account & offices|Офисы и вход",
   help: "?|מרכז הדרכה|Guide|Обучение",
 };
@@ -93,8 +95,8 @@ let prefs = get("bth-prefs", {
     tabs: ["home"],
     last: "home",
   }),
-  mode = "local",
-  db = get("bth-desk", fresh()),
+  mode = "locked",
+  db = fresh(),
   current = "home",
   c,
   ready = false,
@@ -201,8 +203,7 @@ function save() {
   snapshot();
   db.active = c.id;
   if (mode === "cloud") queueCloud();
-  else if (!write(mode === "demo" ? "bth-training" : "bth-desk", db))
-    return false;
+  else return false;
   return true;
 }
 function changeCase(x, page = "diagnostician") {
@@ -302,14 +303,7 @@ function bar() {
     b("＋ תיק", "new", "main") +
     `<div class="spacer"></div><input type="search" placeholder="חיפוש בכל המערכת" id="find" aria-label="חיפוש בכל המערכת">` +
     nav("ics", "◷ " + alerts().length) +
-    nav(
-      "cloud",
-      mode === "demo"
-        ? "תרגול"
-        : mode === "local"
-          ? "מקומי · כניסה"
-          : remote.office.title,
-    ) +
+    nav("cloud", remote.office.title) +
     b(prefs.dark ? "☀" : "☾", "dark") +
     `<select id="locale" aria-label="שפה">${["he", "en", "ru"].map((l) => `<option ${prefs.lang === l ? "selected" : ""} value="${l}">${l === "he" ? "עברית" : l.toUpperCase()}</option>`).join("")}</select>`;
   $("tabs").innerHTML = prefs.tabs
@@ -323,7 +317,7 @@ function bar() {
     .querySelector(".current")
     ?.scrollIntoView({ block: "nearest", inline: "nearest" });
   $("titlebar").innerHTML =
-    `<div class="heading"><div><h1>${e(nameOf(current))}</h1><div class="sub" id="saved">${mode === "local" ? "שמירה בדפדפן זה בלבד" : mode === "demo" ? "תרגול בלבד · אין להזין פרטים אמיתיים" : "משרד משותף · " + e(session?.user.email)} · ${e(caption(c))}</div></div>${row(b(prefs.fav.includes(current) ? "★" : "☆", "favorite"), b("⚙", "configure"), b("↗", "window"), b("מדריך", "how"), b("שמירה", "save", "main"))}</div>`;
+    `<div class="heading"><div><h1>${e(nameOf(current))}</h1><div class="sub" id="saved">${e(liveStatus())} · ${e(caption(c))}</div></div>${row(b(prefs.fav.includes(current) ? "★" : "☆", "favorite"), b("⚙", "configure"), b("↗", "window"), b("מדריך", "how"), b("שמירה", "save", "main"))}</div>`;
   $("pick").onchange = (ev) =>
     changeCase(
       db.cases.find((x) => x.id === ev.target.value),
@@ -375,10 +369,7 @@ function searchAll(q) {
   );
 }
 function go(k, record = true) {
-  if (mode === "demo" && ["hub", "client-form"].includes(k)) {
-    showToast("קישורי משרד חיים חסומים בתרגול");
-    return;
-  }
+  if (mode !== "cloud") return;
   if (!allowed(k)) {
     showToast("הכלי אינו זמין למשרד");
     k = "home";
@@ -392,7 +383,8 @@ function go(k, record = true) {
   prefs.last = k;
   if (!prefs.tabs.includes(k)) prefs.tabs.push(k);
   write("bth-prefs", prefs);
-  if (record && location.hash !== "#" + k) history.pushState(null, "", "#" + k);
+  if (!clerkFrame() && record && location.hash !== "#" + k)
+    history.pushState(null, "", "#" + k);
   const built = ["app7", "app3", "ics", "miniapps"].includes(k);
   setPage(built ? "miniapps" : k);
   if (built) setMaTab(k === "miniapps" ? "directory" : k);
@@ -420,7 +412,7 @@ function go(k, record = true) {
   }
   save();
   bar();
-  $("extra").innerHTML = screenFor(k);
+  $("extra").innerHTML = livePanel(k) + screenFor(k);
   const next = flows.slice(flows.indexOf(k) + 1).find(allowed);
   $("tail").innerHTML =
     (db.config[k]?.note ? box("הנחיות המשרד", e(db.config[k].note)) : "") +
@@ -434,12 +426,7 @@ function go(k, record = true) {
         ? [nav(next, "המשך · " + nameOf(next), "main")]
         : []),
     ) +
-    "<small>Powered by BRICHKA AI · Travel Hub 2.0</small>";
-  if (mode === "demo") {
-    document
-      .querySelectorAll("#btnOpenWa,#btnWaApp3,#btnWaIcsMsg")
-      .forEach((a) => a.classList.add("hidden"));
-  }
+    "<small>Powered by BRICHKA AI · Travel Hub 3.0</small>";
   document.title = "Brichka AI | TRAVEL HUB";
   translateUI(document.body);
   window.scrollTo(0, 0);
@@ -465,6 +452,7 @@ function startHub() {
       )
     )
       return;
+    if (t.closest("#authGate,#connectSettings")) return;
     if (t.closest("#extra") && !t.dataset.field && !t.dataset.list) return;
     if (t.dataset.field) c.data[t.dataset.field] = t.value;
     if (["expires", "terms"].includes(t.dataset.field)) recalcApp3();
@@ -483,20 +471,14 @@ function startHub() {
     save();
     liveTotals();
   });
-  document.addEventListener(
-    "click",
-    (ev) => {
-      if (mode === "demo" && ev.target.closest('a[href^="https://wa.me"]')) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        showToast("שליחה חסומה בתרגול");
-      }
-    },
-    true,
-  );
   document.addEventListener("click", (ev) => {
     let el = ev.target.closest("[data-act]");
     if (el) {
+      if (
+        mode !== "cloud" &&
+        !["signup", "login", "close", "again"].includes(el.dataset.act)
+      )
+        return;
       action(el.dataset.act).catch((err) => showToast(err.message));
       return;
     }
@@ -515,9 +497,6 @@ function startHub() {
     save();
     bar();
   });
-  document
-    .querySelectorAll(".sample-btn")
-    .forEach((el) => el.addEventListener("click", () => createCase(), true));
   addEventListener("popstate", () =>
     go(location.hash.slice(1) || "home", false),
   );
@@ -530,22 +509,9 @@ function startHub() {
       ev.returnValue = "";
     }
   });
-  window.addEventListener("storage", (ev) => {
-    if (mode === "local" && ev.key === "bth-desk" && ev.newValue) {
-      let other = JSON.parse(ev.newValue);
-      if (JSON.stringify(other) !== JSON.stringify(db)) {
-        ready = false;
-        modal(
-          "התיק השתנה בחלון אחר",
-          "כדי למנוע דריסה, השמירה בחלון זה נעצרה." +
-            row(b("טעינה מחדש", "reload"), b("ייצוא עותק", "backup")),
-        );
-      }
-    }
-  });
   try {
     if (self === top && navigator.serviceWorker)
       navigator.serviceWorker.register("./sw.js").catch(() => {});
   } catch {}
-  go(location.hash.slice(1) || "home", false);
+  startGate();
 }

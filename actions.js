@@ -61,8 +61,7 @@ function guide(k) {
     ics: "מלאו יציאה, חזרה ותאריכי תשלום. הורידו את קובץ היומן וייבאו אותו ליומן שלכם.",
     payments:
       "רשמו רק תקבולים שהתקבלו בפועל ובמטבע ההצעה. היתרה עוברת לתזכורת ביומן.",
-    cloud:
-      "הירשמו עם כתובת שאושרה למשרד. לאחר אימות הדוא״ל היכנסו עם סיסמה. במצב מקומי הנתונים נשארים בדפדפן.",
+    cloud: "הירשמו עם כתובת שאושרה למשרד. לאחר אימות הדוא״ל היכנסו עם סיסמה. ",
     assistant:
       "הכינו בקשה ובדקו את המידע לפני העתקה. העבירו את התשובה למסלול לאחר אימות.",
     settings:
@@ -73,12 +72,7 @@ function guide(k) {
   };
   modal(
     nameOf(k),
-    (!k.startsWith("ext_")
-      ? '<video controls muted playsinline preload="metadata" style="width:100%;border-radius:12px" src="guides/' +
-        k +
-        '.mp4"></video>'
-      : "") +
-      "<p>" +
+    "<p>" +
       e(
         description[k] ||
           "בחרו את התיק הפעיל בראש המסך. פתחו את הכלי, ערכו את הפרטים ושמרו. אפשר לחזור לכלי דרך הלשוניות.",
@@ -86,7 +80,7 @@ function guide(k) {
       "</p>" +
       row(
         nav(k, "פתיחת הכלי", "main"),
-        b("תרגול", "demo"),
+
         ext("https://brichka-training-studio.yulia-bk.chatgpt.site", "הדרכה"),
       ),
   );
@@ -219,11 +213,12 @@ async function action(act) {
       refresh();
       return;
     case "window":
-      if (mode !== "local")
-        showToast("חלון עצמאי נפתח במצב מקומי. לנתוני משרד יש להתחבר מחדש.");
       save();
+      await flushCloud();
       return window.open(
-        location.pathname + "#" + current,
+        clerkFrame()
+          ? botSite + "/agent/travel-office?tool=" + current
+          : location.pathname + "#" + current,
         "_blank",
         "noopener",
       );
@@ -266,45 +261,12 @@ async function action(act) {
     case "save":
       if (current === "settings" && remote?.role !== "agent") saveOffice(false);
       if (save()) {
-        if (mode === "cloud") await flushCloud();
-        showToast(mode === "cloud" ? "נשמר במשרד" : "נשמר בדפדפן");
+        await flushCloud();
+        if (dirtyCloud()) throw Error("ממתין לסנכרון");
+        showToast("נשמר במשרד");
         bar();
       }
       return;
-    case "demo":
-      if (mode === "demo") return location.reload();
-      if (mode === "cloud") {
-        save();
-        await flushCloud();
-      } else save();
-      mode = "demo";
-      isolated = true;
-      session = remote = null;
-      state.office = { ...DEFAULT_OFFICE };
-      state.agentName = "סוכן הדגמה";
-      state.miniApps = DEFAULT_MINIAPPS.map((m) => ({ ...m, url: "" }));
-      applyOfficeUI();
-      renderMiniApps();
-      state.history = [];
-      renderHistory();
-      db = get("bth-training", fresh());
-      c = db.cases[0];
-      if (!c.v.clientName) {
-        Object.assign(c.v, {
-          clientName: "משפחת הדגמה",
-          fDestination: "רומא",
-          fComposition: "זוג + 2 ילדים",
-          fDates: "מאי · 5 לילות",
-          fBudget: "15,000 ₪",
-          q3Flights: 4200,
-          q3Hotel: 6000,
-          q3Fee: 500,
-        });
-        c.inputMode = "manual";
-      }
-      hydrate();
-      carry();
-      return go("home");
     case "backup":
     case "export":
       save();
@@ -430,7 +392,6 @@ async function action(act) {
       });
       return go("content");
     case "wa": {
-      if (mode === "demo") return showToast("השליחה כבויה בתרגול");
       let phone = (v.clientPhone || "")
         .replace(/\D/g, "")
         .replace(/^00/, "+")
@@ -471,31 +432,11 @@ async function action(act) {
           .filter(Boolean)
           .join("\n"),
       );
-    case "model": {
-      if (!d.prompt) return showToast("הכינו בקשה תחילה");
-      if (
-        !window.LanguageModel ||
-        (await LanguageModel.availability()) === "unavailable"
-      )
-        return showToast("אין מודל זמין בדפדפן. אפשר להעתיק ל־ChatGPT");
-      const target = c;
-      let engine = await LanguageModel.create();
-      try {
-        const text = await engine.prompt(d.prompt);
-        if (c === target) setText("response", text);
-      } finally {
-        engine.destroy();
-      }
+    case "again":
+      location.reload();
       return;
-    }
-    case "bot":
-    case "chat":
-      copyText(current === "assistant" ? d.prompt || "" : v.a7Output, "הועתק");
-      return window.open(
-        a === "chat" ? "https://chatgpt.com/" : "https://www.yb-designs.com",
-        "_blank",
-        "noopener",
-      );
+    case "live":
+      return liveAction(k, i);
     case "toRoute":
       if (d.response) {
         d.route = d.response;

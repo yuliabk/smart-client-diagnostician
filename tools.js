@@ -241,7 +241,7 @@ function scene(k) {
   switch (k) {
     case "home":
       return (
-        `<section class="hero"><svg viewBox="0 0 280 170" fill="none" stroke="#b6ffec" stroke-width="1.4" aria-hidden="true"><g opacity=".22"><circle cx="99" cy="106" r="98"/><ellipse cx="99" cy="106" rx="53" ry="98"/><path d="M1 103H196M21 46Q94 90 179 46M19 160Q102 128 180 160"/></g><path stroke-dasharray="5 6" d="M9 136C76 131 146 18 99 58S160 116 220 46"/><path fill="#adeedd" d="M199 40L246 20L227 63L219 46Z"/></svg><div><small style="color:#b9f4e5">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</small><h2>שלום, ${e(state.agentName || "ברוכים הבאים")}</h2><p>${e(today())} &nbsp; · &nbsp; ${e(state.office.name)} &nbsp; · &nbsp; ${mode === "demo" ? "סביבת תרגול" : mode === "cloud" ? "עבודה משותפת" : "עבודה מקומית"}</p>${row(b("＋ פנייה חדשה", "new"), nav(prefs.resume || "cases", "המשך עבודה", "plain"), b(mode === "demo" ? "חזרה למשרד" : "מצב תרגול", "demo", "plain"))}</div></section>` +
+        `<section class="hero"><svg viewBox="0 0 280 170" fill="none" stroke="#b6ffec" stroke-width="1.4" aria-hidden="true"><g opacity=".22"><circle cx="99" cy="106" r="98"/><ellipse cx="99" cy="106" rx="53" ry="98"/><path d="M1 103H196M21 46Q94 90 179 46M19 160Q102 128 180 160"/></g><path stroke-dasharray="5 6" d="M9 136C76 131 146 18 99 58S160 116 220 46"/><path fill="#adeedd" d="M199 40L246 20L227 63L219 46Z"/></svg><div><small style="color:#b9f4e5">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</small><h2>שלום, ${e(state.agentName || "ברוכים הבאים")}</h2><p>${e(today())} &nbsp; · &nbsp; ${e(state.office.name)} &nbsp; · &nbsp; חיבור למשרד · ${e(remote.email)}</p>${row(b("＋ פנייה חדשה", "new"), nav(prefs.resume || "cases", "המשך עבודה", "plain"), nav("search", "חיפוש נסיעות", "plain"))}</div></section>` +
         metrics() +
         box(
           "המועדפים שלי",
@@ -271,7 +271,7 @@ function scene(k) {
           ) + casesList(),
         ) +
         box(
-          "אבחונים מקומיים מהגרסה הקודמת",
+          "אבחונים במפגש הנוכחי",
           state.history
             .map((h, i) =>
               line(h.clientName || "פנייה", b("פתיחה כתיק", "legacy:" + i)),
@@ -310,10 +310,7 @@ function scene(k) {
         box(
           "מסלול ללקוח",
           field("route", "סיכום המחקר והמסלול", "memo") +
-            row(
-              nav("assistant", "הכנת מחקר"),
-              b("העתק בריף למערכת הנסיעות", "bot"),
-            ),
+            row(nav("assistant", "הכנת מחקר"), nav("search", "חיפוש נסיעות")),
         ) + tableFor("days")
       );
     case "compare":
@@ -488,12 +485,8 @@ function scene(k) {
             b("הכנת מחקר יעד", "research"),
           ) +
           field("prompt", "בקשה לבדיקה לפני שיתוף", "memo") +
-          row(
-            b("הרצה במודל מקומי", "model"),
-            b("העתקה ופתיחת ChatGPT", "chat"),
-            b("העתקה ופתיחת Travel Agent Bot", "bot"),
-          ) +
-          "<small>בהתאם לתמיכת הדפדפן. בדקו את הטקסט לפני הדבקה בשירות חיצוני.</small>" +
+          row(b("הפעלת עוזר הבריף", "live:assistant", "main")) +
+          "<small>לעיבוד בקשת נסיעה בלבד. מחירים וזמינות יש לבדוק בחיפוש.</small>" +
           field("response", "תשובה או תוצאות מחקר", "memo") +
           b("העברה למסלול", "toRoute"),
       );
@@ -556,7 +549,6 @@ function scene(k) {
       return box(
         "מדריכי עבודה",
         row(
-          b("מצב תרגול", "demo"),
           ext(
             "https://brichka-training-studio.yulia-bk.chatgpt.site",
             "סטודיו הדרכה",
@@ -568,6 +560,9 @@ function scene(k) {
             )
             .join(""),
       );
+    case "integrations":
+    case "search":
+      return "";
     case "cloud":
       return cloudUI();
     default:
