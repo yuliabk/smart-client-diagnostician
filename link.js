@@ -20,16 +20,20 @@ const linkErrors = {
   trip_archived: "הטיול בארכיון. החזירו אותו לפעיל כדי לסנכרן.",
   trip_busy: "הטיול התעדכן עכשיו. ננסה שוב בעוד רגע.",
   invalid_dates: "תאריך החזרה מוקדם מתאריך היציאה.",
-  missing_facts: "חסרים שם לקוח, יעד, יציאה או חזרה.",
+  missing_facts: "כדי להמשיך חסרים יעד, יציאה או חזרה.",
   link_disabled: "החיבור לטיולים מושהה כרגע.",
 };
 const linkNotes = new Map(),
   linkSent = new Map();
+// Cases with a supplier search under way. The Trip must not change until its results are saved.
+const linkHold = new Set();
 let linkBusy = false,
   linkTimer,
   linkAsked = "";
 const linkable = () => clerkFrame() && mode === "cloud" && ready && !blocked;
 const linkOf = (x) => x.data.link || null;
+const linkReady = (f) =>
+  Boolean(f.destination && f.start && f.end && f.end >= f.start);
 async function linkCall(body) {
   const r = await fetch("/api/agent/travel-hub/link", {
     method: "POST",
@@ -122,6 +126,7 @@ const typing = () =>
   $("pop").open;
 async function syncLink(x, { create = false, choice, trip } = {}) {
   if (!linkable() || linkBusy || (!linkOf(x) && !create && !trip)) return;
+  if (linkHold.has(x.id)) return;
   linkBusy = true;
   const office = remote.office.id;
   try {
@@ -176,6 +181,43 @@ async function syncLink(x, { create = false, choice, trip } = {}) {
     paintLink();
   }
 }
+// Makes sure the case has its Trip, without asking the agent for anything. Returns the Trip id or null.
+async function ensureTrip(x) {
+  if (!linkable() || x.data.linkOff) return null;
+  for (let i = 0; linkBusy && i < 40; i++) await new Promise((r) => setTimeout(r, 200));
+  if (!linkOf(x) && !linkReady(linkFacts(x))) return null;
+  await syncLink(x, { create: true });
+  const err = linkNotes.get(x.id)?.error;
+  if (err) throw Error(err);
+  return linkOf(x)?.trip || null;
+}
+// One way to the bot, always in the same window: to this case's Trip, or to the workspace when there is no Trip yet.
+let leaving = false;
+async function openInBot(service) {
+  if (!clerkFrame()) return window.open(botSite + "/agent", "_blank", "noopener");
+  if (leaving) return;
+  leaving = true;
+  try {
+    save();
+    await flushCloud();
+    showToast("עוברים ל־Travel Agent Bot…");
+    const trip = await ensureTrip(c);
+    // The new link itself is part of the case, so it is saved before leaving.
+    await flushCloud();
+    parent.location.assign(
+      parent.location.origin +
+        (!trip
+          ? "/agent"
+          : service
+            ? "/book?continue=" + encodeURIComponent(trip) + "&add=" + encodeURIComponent(service)
+            : "/dashboard/trips/" + encodeURIComponent(trip)),
+    );
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    leaving = false;
+  }
+}
 function queueLink(ms = 1500) {
   clearTimeout(linkTimer);
   linkTimer = setTimeout(() => {
@@ -188,7 +230,7 @@ function queueLink(ms = 1500) {
       !x.data.linkOff &&
       linkSent.has(x.id) &&
       linkSent.get(x.id) !== JSON.stringify(f) &&
-      Boolean(f.name && f.destination && f.start && f.end && f.end >= f.start);
+      linkReady(f);
     if (!linkOf(x) && !create) return;
     syncLink(x, { create });
   }, ms);
@@ -207,7 +249,7 @@ async function linkOpened() {
     const fresh = !x;
     if (fresh) x = { ...empty(), id: trip };
     if (fresh) db.cases.unshift(x);
-    changeCase(x, "docs");
+    changeCase(x, new URLSearchParams(parent.location.search).get("tool") ? initialTool() : "docs");
     try {
       await syncLink(x, linkOf(x) ? {} : { trip });
       if (fresh) await flushCloud();
@@ -232,16 +274,23 @@ function linkBody() {
     return "<p>החיבור לטיולים פועל בכניסה דרך Travel Agent Bot.</p>";
   const link = linkOf(c),
     note = linkNotes.get(c.id) || {};
+  const go = b("המשך ב־Travel Agent Bot", "link:go", "main"),
+    warn = (t) => (t ? '<p class="warn">' + e(t) + "</p>" : ""),
+    more = (...items) =>
+      "<details><summary>אפשרויות נוספות</summary>" + row(...items) + "</details>";
   if (!link)
     return (
       "<p>" +
       (c.data.linkOff
         ? "החיבור כבוי בתיק הזה."
-        : "ממלאים שם לקוח, יעד, יציאה וחזרה. הטיול נפתח לבד ב־Travel Agent Bot.") +
+        : linkReady(linkFacts(c))
+          ? "פרטי התיק עוברים לבד. לא צריך לחבר כלום."
+          : "אחרי שממלאים יעד, יציאה וחזרה, הפרטים עוברים לבד.") +
       "</p>" +
-      (note.error ? '<p class="warn">' + e(note.error) + "</p>" : "") +
-      row(
-        b("פתיחת טיול עכשיו", "link:create", "main"),
+      warn(note.error) +
+      row(go) +
+      more(
+        ...(c.data.linkOff ? [b("הפעלת החיבור", "link:create")] : []),
         b("חיבור לטיול קיים", "link:list"),
       )
     );
@@ -253,21 +302,15 @@ function linkBody() {
         ? "לא מסונכרן"
         : "מחובר · שינוי כאן מתעדכן שם, ולהפך") +
     "</span></p>" +
-    (note.error || note.text
-      ? '<p class="warn">' + e(note.error || note.text) + "</p>"
-      : "") +
+    warn(note.error || note.text) +
     (note.search
-      ? "<p>הפרטים השתנו אחרי החיפוש. צריך חיפוש חדש בטיול. המחירים הישנים שייכים לפרטים הישנים.</p>"
+      ? "<p>הפרטים השתנו אחרי החיפוש. צריך חיפוש חדש. המחירים הישנים שייכים לפרטים הישנים.</p>"
       : "") +
     row(
-      ext(
-        botSite + "/dashboard/trips/" + encodeURIComponent(link.trip),
-        "פתיחת הטיול",
-      ),
-      ...(note.conflicts?.length ? [b("בחירה מה לשמור", "link:ask", "main")] : []),
-      b("סנכרון עכשיו", "link:now"),
-      b("ניתוק", "link:off"),
-    )
+      go,
+      ...(note.conflicts?.length ? [b("בחירה מה לשמור", "link:ask")] : []),
+    ) +
+    more(b("סנכרון עכשיו", "link:now"), b("ניתוק", "link:off"))
   );
 }
 function linkPanel(k) {
@@ -303,6 +346,7 @@ function askLink(x) {
 }
 async function linkAction(k, i) {
   const x = c;
+  if (k === "go") return openInBot(i);
   if (k === "ask") return askLink(x);
   if (k === "save") {
     const choice = {};
@@ -315,7 +359,7 @@ async function linkAction(k, i) {
   }
   if (k === "create") {
     const f = linkFacts(x);
-    if (!f.name || !f.destination || !f.start || !f.end)
+    if (!linkReady(f))
       throw Error(linkErrors.missing_facts);
     delete x.data.linkOff;
     await syncLink(x, { create: true });

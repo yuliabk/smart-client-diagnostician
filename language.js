@@ -1,7 +1,8 @@
 const translationRows = `הטיול ב־Travel Agent Bot|Trip in Travel Agent Bot|Поездка в Travel Agent Bot
-פתיחת טיול עכשיו|Open a trip now|Создать поездку
+המשך ב־Travel Agent Bot|Continue in Travel Agent Bot|Продолжить в Travel Agent Bot
+אפשרויות נוספות|More options|Другие действия
+הפעלת החיבור|Turn the link on|Включить связь
 חיבור לטיול קיים|Link an existing trip|Связать с поездкой
-פתיחת הטיול|Open trip|Открыть поездку
 סנכרון עכשיו|Sync now|Синхронизировать
 בחירה מה לשמור|Choose what to keep|Выбрать, что сохранить
 ניתוק|Unlink|Отвязать
