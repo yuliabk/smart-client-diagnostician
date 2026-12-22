@@ -94,16 +94,45 @@ const compactDay = (d) => ({
     .filter(Boolean)
     .slice(0, 14),
 });
+// Attractions and restaurants. A price appears only when the source published it for this item.
+function compactPlace(o, service) {
+  const claims = listOf(o?.provenance_claims),
+    blocked = claims.some((q) => q?.claim_key === "price" && ["REFUSE", "VERIFY_BEFORE_ASSERTING"].includes(q.answer_policy)),
+    idea = o?.source_status === "ai_suggestion",
+    usable = !idea && !blocked && o?.price_status !== "unverified" && o?.validation_status !== "NEEDS_VERIFICATION";
+  return {
+    service,
+    name: cut(o?.name, 160),
+    city: cut(o?.city, 80),
+    area: cut(o?.address || o?.neighborhood, 160),
+    type: cut(o?.cuisine || listOf(o?.cuisines).join(", ") || o?.type || o?.category, 80),
+    rating: idea ? null : amountOf(o?.rating_value ?? o?.rating),
+    reviews: idea ? null : amountOf(o?.review_count),
+    time: cut(o?.duration_text || o?.duration || (o?.duration_minutes ? o.duration_minutes + " דק׳" : o?.duration_hours ? o.duration_hours + " שעות" : ""), 60),
+    price: !usable
+      ? ""
+      : cut(o?.published_price || listOf(o?.offers)[0]?.published_price, 80) ||
+        (o?.price_basis === "lowest_adult_from_price" && o?.price_status === "observed" && amountOf(o?.adult_from_usd) ? "מ־" + o.adult_from_usd + " $ למבוגר, אומדן" : ""),
+    idea,
+    source: cut(o?.source_provider, 60),
+    link: safeLink(o?.source_page || o?.website || o?.booking_url || o?.url),
+  };
+}
 function resultCards(raw, party = 1) {
   const cards = {
     flights: listOf(raw?.flights).slice(0, 24).map(compactFlight),
     hotels: listOf(raw?.hotels).slice(0, 24).map((o) => compactHotel(o, raw?.stay)),
+    places: [
+      ...listOf(raw?.attractions).slice(0, 24).map((o) => compactPlace(o, "attractions")),
+      ...listOf(raw?.restaurants).slice(0, 24).map((o) => compactPlace(o, "restaurants")),
+    ].filter((p) => p.name),
     days: listOf(raw?.days).slice(0, 40).map(compactDay),
+    notes: listOf(raw?.notes).map((s) => cut(s, 300)).filter(Boolean),
     flightTotal: listOf(raw?.flights).length,
     hotelTotal: amountOf(raw?.hotelTotal) || listOf(raw?.hotels).length,
     party,
   };
-  return cards.flights.length || cards.hotels.length || cards.days.length ? cards : undefined;
+  return cards.flights.length || cards.hotels.length || cards.places.length || cards.days.length ? cards : undefined;
 }
 const cardMoney = (n, cur) =>
   n.toLocaleString("he-IL", { maximumFractionDigits: 2 }) +
@@ -163,18 +192,25 @@ function legHTML(title, legs) {
     "</ul></section>"
   );
 }
-function flightCard(f, party) {
+const flightNames = (f) => [...new Set(f.legs.map((s) => s[5]).filter(Boolean))].join(", ") || f.carrier || "חברה לא צוינה";
+const cancelText = (v) => ({ "fully-refundable": "אפשרי לפי הספק", "non-refundable": "ללא החזר לפי הספק" })[v] || v || "לא צוין";
+// `client` is set in a document for the client: no supplier name, link or internal status, and prices only when chosen.
+function flightCard(f, party, client) {
   const group = ["total_for_requested_travelers", "party_total", "group_total", "trip_total"].includes(f.basis),
     each = ["per_traveler", "per_person"].includes(f.basis),
     price = f.amount && f.currency ? cardMoney(each ? f.amount * party : f.amount, f.currency) : "",
-    names = [...new Set(f.legs.map((s) => s[5]).filter(Boolean))].join(", ") || f.carrier || "חברה לא צוינה",
+    names = flightNames(f),
     bags = bagText(f);
   return (
-    '<article class="resultCard"><header><div><h3>' + e(names) + '</h3><span class="tag ' + (f.exact ? "" : "alt") + '">' +
-    (f.exact ? "מתאים לבקשה" : "חלופה או דורש בדיקה") +
-    '</span></div><div class="cardPrice"><strong>' + e(price || "אין מחיר") + "</strong><small>" +
-    (!price ? "" : group || each ? "לכל הנוסעים · " + party : "לא ברור אם לכל הנוסעים") +
-    "</small></div></header>" +
+    '<article class="resultCard"><header><div><h3>' + e(names) + "</h3>" +
+    (client ? "" : '<span class="tag ' + (f.exact ? "" : "alt") + '">' + (f.exact ? "מתאים לבקשה" : "חלופה או דורש בדיקה") + "</span>") +
+    "</div>" +
+    (client && !client.price
+      ? ""
+      : '<div class="cardPrice"><strong>' + e(price || "אין מחיר") + "</strong><small>" +
+        (!price ? "" : group || each ? "לכל הנוסעים · " + party : "לא ברור אם לכל הנוסעים") +
+        "</small></div>") +
+    "</header>" +
     (f.split > 0
       ? legHTML("הלוך", f.legs.slice(0, f.split)) + legHTML("חזור", f.legs.slice(f.split))
       : legHTML(/return|inbound/i.test(f.leg) ? "חזור" : "הלוך", f.legs)) +
@@ -182,28 +218,32 @@ function flightCard(f, party) {
       fact("כבודת יד", bags.carry),
       fact("מזוודה", bags.checked),
       fact("מחלקה", [f.cabin, f.fare].filter(Boolean).join(" · ")),
-      fact("מקור", f.source),
-      fact("נבדק", f.seen && !Number.isNaN(Date.parse(f.seen)) ? new Date(f.seen).toLocaleString("he-IL") : ""),
-      fact("מצב המחיר", price ? (f.verified ? "אומת מול הספק" : "נצפה, עוד לא אומת") : ""),
+      client ? "" : fact("מקור", f.source),
+      client && !client.price ? "" : fact("נבדק", f.seen && !Number.isNaN(Date.parse(f.seen)) ? new Date(f.seen).toLocaleString("he-IL") : ""),
+      client ? "" : fact("מצב המחיר", price ? (f.verified ? "אומת מול הספק" : "נצפה, עוד לא אומת") : ""),
     ) +
     (f.transfer ? '<p class="warn">צריך מעבר בין שדות תעופה.</p>' : "") +
-    (f.note ? "<p>" + e(f.note) + "</p>" : "") +
-    (f.link ? "<footer>" + ext(f.link, "בדיקה באתר הספק") + "</footer>" : "") +
+    (f.note && !client ? "<p>" + e(f.note) + "</p>" : "") +
+    (client ? "" : '<footer class="row">' + pickButton("flights", f) + (f.link ? ext(f.link, "בדיקה באתר הספק") : "") + "</footer>") +
     "</article>"
   );
 }
 const boards = { RO: "לינה בלבד", BB: "לינה וארוחת בוקר", HB: "חצי פנסיון", FB: "פנסיון מלא", AI: "הכול כלול" };
-function hotelCard(h) {
+function hotelCard(h, client) {
   const nights = h.start && h.end ? Math.round((Date.parse(h.end) - Date.parse(h.start)) / 86400000) : 0;
   return (
     '<article class="resultCard">' +
     (h.photo ? '<img class="cardPhoto" loading="lazy" referrerpolicy="no-referrer" alt="' + e(h.name || "מלון") + '" src="' + e(h.photo) + '">' : "") +
     "<header><div><h3>" + e(h.name || "שם המלון לא התקבל") + "</h3>" +
     (h.stars ? '<span aria-label="' + h.stars + ' כוכבים">' + "★".repeat(Math.min(5, Math.round(h.stars))) + "</span>" : "") +
-    (h.special ? ' <span class="tag">מבצע של הספק</span>' : "") +
-    '</div><div class="cardPrice"><strong>' + e(h.amount && h.currency ? cardMoney(h.amount, h.currency) : "אין מחיר") + "</strong><small>" +
-    (h.amount ? "לכל השהות" + (nights > 0 ? " · " + (nights === 1 ? "לילה אחד" : nights + " לילות") : "") : "") +
-    "</small></div></header>" +
+    (h.special && !client ? ' <span class="tag">מבצע של הספק</span>' : "") +
+    "</div>" +
+    (client && !client.price
+      ? ""
+      : '<div class="cardPrice"><strong>' + e(h.amount && h.currency ? cardMoney(h.amount, h.currency) : "אין מחיר") + "</strong><small>" +
+        (h.amount ? "לכל השהות" + (nights > 0 ? " · " + (nights === 1 ? "לילה אחד" : nights + " לילות") : "") : "") +
+        "</small></div>") +
+    "</header>" +
     facts(
       fact("עיר", h.city),
       fact("כניסה", h.start ? cardDay(h.start) : ""),
@@ -212,30 +252,70 @@ function hotelCard(h) {
       fact("חדר", [h.rooms > 1 ? h.rooms + " חדרים" : "", h.room].filter(Boolean).join(" · ") || "לא צוין"),
       fact("מיטות", h.bed),
       fact("ארוחות", boards[h.board.toUpperCase()] || h.board || "לא צוין"),
-      fact("ביטול", { "fully-refundable": "אפשרי לפי הספק", "non-refundable": "ללא החזר לפי הספק" }[h.cancel] || h.cancel || "לא צוין"),
+      fact("ביטול", cancelText(h.cancel)),
       fact("מרחק מהמרכז", h.km ? h.km.toFixed(1) + " ק״מ בקו אווירי" : ""),
-      fact("מקור", "Innstant"),
+      client ? "" : fact("מקור", "Innstant"),
     ) +
+    (client ? "" : '<footer class="row">' + pickButton("hotels", h) + "</footer>") +
     "</article>"
   );
 }
-const dayCard = (d) =>
+const placeCard = (p, client) =>
+  '<article class="resultCard"><header><div><h3>' + e(p.name) + "</h3>" +
+  (client ? "" : '<span class="tag ' + (p.idea ? "alt" : "") + '">' + (p.idea ? "רעיון של AI, לא אומת" : p.service === "restaurants" ? "מסעדה" : "אטרקציה") + "</span>") +
+  "</div></header>" +
+  facts(
+    fact("עיר", p.city),
+    fact("כתובת", p.area),
+    fact("סוג", p.type),
+    fact("דירוג", p.rating ? p.rating + (p.reviews ? " · " + p.reviews + " ביקורות" : "") : ""),
+    fact("משך", p.time),
+    client && !client.price ? "" : fact("מחיר שפורסם", p.price),
+    client ? "" : fact("מקור", p.source),
+  ) +
+  (client ? "" : '<footer class="row">' + pickButton("places", p) + (p.link ? ext(p.link, "פתיחת המקור") : "") + "</footer>") +
+  "</article>";
+// A record from the office's own supplier, field by field as it was sent. Its amounts never go to the client by default.
+const otherCard = (o, client) =>
+  '<article class="resultCard"><header><div><h3>' + e(o.title) + "</h3>" + (client ? "" : '<span class="tag alt">לא אומת</span>') + "</div></header>" +
+  facts(
+    ...o.facts
+      .filter(([k]) => !client || !(/net|commission|markup|margin|(^|[ _])id$|token|session/i.test(k) || (!client.price && /price|amount|cost|total|rate|fare|currency/i.test(k))))
+      .map(([k, v]) => fact(k, v)),
+    client ? "" : fact("מקור", o.source),
+  ) +
+  (client ? "" : '<footer class="row">' + pickButton("others", o) + (o.link ? ext(o.link, "פתיחת המקור") : "") + "</footer>") +
+  "</article>";
+const dayCard = (d, client) =>
   '<article class="resultCard"><header><div><h3>' + e([d.n ? "יום " + d.n : "", d.title].filter(Boolean).join(" · ")) + "</h3></div></header>" +
   (d.text ? "<p>" + e(d.text) + "</p>" : "") +
   facts(fact("אזור", d.place), fact("תחבורה", d.move)) +
   (d.spots.length ? '<div class="row">' + d.spots.map((s) => '<span class="tag">' + e(s) + "</span>").join("") + "</div>" : "") +
+  (client ? "" : '<footer class="row">' + pickButton("days", d) + "</footer>") +
   "</article>";
-const group = (title, shown, all, html) =>
-  html ? "<h3>" + e(title) + " · " + (all > shown ? shown + " מתוך " + all : shown) + '</h3><div class="resultGrid">' + html + "</div>" : "";
+const cardGroup = (kind, title, cards, all, party, draw) => {
+  if (!cards.length) return "";
+  const shown = viewCards(kind, cards, party);
+  return (
+    "<h3>" + e(title) + " · " + (all > shown.length ? shown.length + " מתוך " + all : shown.length) + "</h3>" +
+    (!shown.length
+      ? "<p>אין כאן תוצאות שמתאימות למסננים. התוצאות עצמן נשמרו.</p>"
+      : !["days", "others"].includes(kind) && viewNow().table
+        ? cardTable(kind, shown, party)
+        : '<div class="resultGrid">' + shown.map(draw).join("") + "</div>")
+  );
+};
 function answerCards(r) {
   const k = r.cards;
   if (k)
     return (
-      group("טיסות", k.flights.length, k.flightTotal, k.flights.map((f) => flightCard(f, k.party || 1)).join("")) +
-      group("מלונות", k.hotels.length, k.hotelTotal, k.hotels.map(hotelCard).join("")) +
-      group("מסלול", k.days.length, k.days.length, k.days.map(dayCard).join("")) +
-      "<p>לפני הזמנה צריך לאמת מחיר, זמינות ותנאי ביטול.</p>" +
-      (r.text ? '<details><summary>התשובה המלאה כטקסט</summary><p class="pre">' + e(r.text) + "</p></details>" : "")
+      (k.notes || []).map((s) => '<p class="warn">' + e(s) + "</p>").join("") +
+      cardGroup("flights", "טיסות", k.flights, k.flightTotal, k.party || 1, (f) => flightCard(f, k.party || 1)) +
+      cardGroup("hotels", "מלונות", k.hotels, k.hotelTotal, 1, (h) => hotelCard(h)) +
+      cardGroup("places", "אטרקציות ומסעדות", k.places || [], (k.places || []).length, 1, (p) => placeCard(p)) +
+      cardGroup("others", "תוצאות מהספק", k.others || [], (k.others || []).length, 1, (o) => otherCard(o)) +
+      cardGroup("days", "מסלול", k.days, k.days.length, 1, (d) => dayCard(d)) +
+      "<p>לפני הזמנה צריך לאמת מחיר, זמינות ותנאי ביטול.</p>"
     );
   if (r.kind === "brief" && r.brief)
     return '<div class="resultGrid"><article class="resultCard">' +
@@ -246,19 +326,24 @@ function answerCards(r) {
         fact("חזרה", r.brief.end && cardDay(r.brief.end)),
         fact("שדות תעופה", [r.brief.from, r.brief.to].filter(Boolean).join(" - ")),
       ) + '<p class="pre">' + e(r.text) + "</p></article></div>";
+  // Searches saved before the cards existed have only text. It stays one click away.
+  if (r.kind === "search" && String(r.text || "").length > 500)
+    return '<article class="resultCard"><p>חיפוש ישן, בלי כרטיסים. חיפוש חדש יוצג ככרטיסים.</p><details><summary>הפרטים שנשמרו</summary><p class="pre">' + e(r.text) + "</p></details></article>";
   return '<article class="resultCard"><p class="pre">' + e(r.text) + "</p></article>";
 }
 const answerState = (s) =>
   ({ completed: "הושלם", AI_DRAFT: "הושלם", reply: "התקבלה תשובה", ready: "מוכן", partial: "תוצאות חלקיות", PARTIAL_DRAFT: "תוצאות חלקיות", error: "החיפוש נכשל" })[s] || s;
-function serviceResults() {
+const serviceResults = () => '<div data-answers class="stack">' + answersHTML() + "</div>";
+function answersHTML() {
   return (
-    (c.data.liveResults || [])
+    viewBar() +
+    ((c.data.liveResults || [])
       .slice(0, 10)
       .map(
         (r, i) =>
           `<details class="answer" ${i === 0 ? "open" : ""}><summary><b>${e(r.label)}</b> · ${e(r.when)} <span class="tag">${e(answerState(r.status))}</span></summary>${answerCards(r)}${row(b("העתקה", "live:copy:" + i), ...(r.kind === "search" ? [b("העברה לסיכום המסלול", "live:route:" + i)] : r.kind === "brief" && r.brief ? [b("מילוי פרטי החיפוש", "live:fill:" + i)] : []))}<small>${e([r.source, r.ref].filter(Boolean).join(" · "))}</small></details>`,
       )
-      .join("") || '<p class="sub">אין תשובות שמורות בתיק זה.</p>'
+      .join("") || '<p class="sub">אין תשובות שמורות בתיק זה.</p>')
   );
 }
 // Number of children and the age of each child, the way Innstant takes them.

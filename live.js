@@ -7,7 +7,7 @@ const initialTool = () => {
   let k = clerkFrame()
     ? new URLSearchParams(parent.location.search).get("tool")
     : location.hash.slice(1);
-  return k && k !== "cloud" && allowed(k) ? k : "home";
+  return k && k !== "cloud" && !(clerkFrame() && k === "assistant") && allowed(k) ? k : "home";
 };
 let syncLabel = "הנתונים נטענו מהמשרד",
   partner = null,
@@ -49,7 +49,7 @@ async function startGate() {
     `<div class="auth-card"><div class="auth-logo"><img src="brand.png" alt="Brichka AI"><b dir="ltr">BRICHKA AI <span>TRAVEL HUB</span></b></div>${content}</div>`;
   if (clerkFrame()) {
     $("authGate").innerHTML = wrap(
-      "<h1>כניסה דרך Clerk</h1><p>בודקים את הרשאת המשרד ומתחברים אוטומטית ל־Travel Agent Bot…</p>",
+      "<h1>כניסה למשרד</h1><p>בודקים את הרשאת המשרד…</p>",
     );
     try {
       await openRemote();
@@ -61,6 +61,7 @@ async function startGate() {
           row(
             b("ניסיון חוזר", "again", "main"),
             b("פתיחת תיקים שמורים ללא אינטרנט", "openOffline"),
+            '<a class="btn" target="_top" href="/agent">לחיפוש נסיעות</a>',
           ),
       );
     }
@@ -111,14 +112,14 @@ function sourceLine() {
               ? "מחובר ומאומת אוטומטית"
               : "טרם אומת")
           : clerkFrame()
-            ? "Travel Agent Bot · מחובר אוטומטית דרך Clerk"
+            ? "החיפוש מחובר"
             : "דרך Travel Agent Bot · חיבור אוטומטי בדפדפן") +
       "</span>",
     nav("integrations", "הגדרת חיבורים"),
   );
 }
 function livePanel(k) {
-  if (k === "docs") return "";
+  if (k === "docs") return picksPanel();
   if (k === "integrations")
     return (
       box(
@@ -154,6 +155,7 @@ function livePanel(k) {
           ) +
           line("גבייה · רישום תקבולים בלבד", "אין סליקה"),
       ) +
+      mcpPanel() +
       box("היסטוריית שירותים בתיק", serviceResults())
     );
   if (k === "search")
@@ -194,6 +196,8 @@ function livePanel(k) {
             b("מלונות", "live:search:hotels", "main"),
             b("בניית מסלול", "live:search:itinerary", "main"),
             b("טיסות ומלונות", "live:search:both"),
+            b("אטרקציות", "live:search:attractions"),
+            b("מסעדות", "live:search:restaurants"),
           ),
       ) + linkPanel(k) + box("תשובות שהתקבלו", serviceResults())
     );
@@ -425,6 +429,8 @@ async function directBotPost(path, data, id) {
           raw: {
             flights: evt.proposal?.flight_options,
             days: evt.proposal?.daily_itinerary,
+            attractions: evt.proposal?.attraction_options,
+            restaurants: evt.proposal?.restaurant_options,
           },
         };
     }
@@ -443,7 +449,7 @@ async function directBotPost(path, data, id) {
 async function runDirectClerkJob(job) {
   const d = job.data;
   if (job.kind === "brief" || job.kind === "assistant") {
-    showToast("מתחבר אוטומטית ל־Travel Agent Bot · מעבד בקשה…");
+    showToast("מעבד את הבקשה…");
     const extracted = await directBotPost(
       "/api/agent/brief/extract",
       { message: d.message, sources: [] },
@@ -683,7 +689,9 @@ async function runDirectClerkJob(job) {
           },
     );
     return {
-      raw: Object.assign({}, ...results.map((r) => r.raw)),
+      raw: Object.assign({}, ...results.map((r) => r.raw), {
+        notes: results.filter((r) => r.status === "error").map((r) => r.text),
+      }),
       text: results.map((r) => r.text).join("\n\n"),
       ref: results.map((r) => r.ref).filter(Boolean).join(" / "),
       status: results.some((r) => r.status === "error" || r.status === "partial")
@@ -730,7 +738,7 @@ function submitJob(kind, sub) {
     id: uid(),
     target: c.id,
     office: remote.office.id,
-    source: "Travel Agent Bot",
+    source: "TRAVEL HUB",
     data,
   };
   if (db.config.gateway) {
@@ -751,7 +759,7 @@ function submitJob(kind, sub) {
     return gatewayCall(partner, job).then((out) => keepAnswer(job, out));
   }
   if (clerkFrame() && ["brief", "assistant", "search"].includes(kind)) {
-    showToast("שולח אוטומטית ל־Travel Agent Bot…");
+    showToast("מחפשים…");
     return runLinkedJob(job, c)
       .then((out) => {
         keepAnswer(job, out);

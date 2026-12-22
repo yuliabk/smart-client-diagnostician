@@ -468,10 +468,13 @@ function go(k, record = true) {
     ) +
     "<small>Powered by BRICHKA AI · Travel Hub 4.1</small>";
   document.title = "Brichka AI | TRAVEL HUB";
+  tellSite();
   translateUI(document.body);
   window.scrollTo(0, 0);
 }
 function startHub() {
+  // Inside the site, the site shows the menu.
+  document.body.classList.toggle("in-site", clerkFrame());
   syncCustom();
   renderMiniApps();
   $("desk").append($("tail"));

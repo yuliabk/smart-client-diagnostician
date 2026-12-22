@@ -197,25 +197,95 @@ async function ensureTrip(x) {
 }
 // One way to the bot, always in the same window: to this case's Trip, or to the workspace when there is no Trip yet.
 let leaving = false;
-async function openInBot(service) {
+async function openInBot(service, path) {
   if (!clerkFrame()) return window.open(botSite + "/agent", "_blank", "noopener");
   if (leaving) return;
   leaving = true;
   try {
     save();
     await flushCloud();
-    showToast("עוברים ל־Travel Agent Bot…");
+    showToast("שומרים ועוברים לחיפוש…");
     const trip = await ensureTrip(c);
     // The new link itself is part of the case, so it is saved before leaving.
     await flushCloud();
     parent.location.assign(
       parent.location.origin +
         (!trip
-          ? "/agent"
+          ? path || "/agent"
           : service
             ? "/book?continue=" + encodeURIComponent(trip) + "&add=" + encodeURIComponent(service)
             : "/dashboard/trips/" + encodeURIComponent(trip)),
     );
+  } catch (err) {
+    showToast(err.message);
+  } finally {
+    leaving = false;
+  }
+}
+// The site around the office shows the menu and the AI assistant. It gets the list of tools and the trip facts
+// of the open case. The client's name, phone and mail stay in the office.
+let toldTrip;
+function tellSite() {
+  if (!clerkFrame() || !c || !["cloud", "offline"].includes(mode)) return;
+  const f = linkFacts(c),
+    trip = linkOf(c)?.trip || null;
+  const state = {
+    current,
+    dark: !!prefs.dark,
+    tools: modules.filter(allowed).map((k) => ({ key: k, label: nameOf(k), icon: icon(k) })),
+    context: {
+      source: "TRAVEL HUB",
+      officeTool: nameOf(current),
+      tripId: trip,
+      trip: {
+        title: f.destination || "תיק חדש",
+        origin: f.origin || null,
+        destination: f.destination || null,
+        dateFrom: f.start || null,
+        dateTo: f.end || null,
+        adults: Number(f.adults) || null,
+        children: f.ages && f.ages !== "none" ? f.ages.split(",").length : 0,
+      },
+      requestedModules: [],
+      officeResults: (c.data.liveResults || []).slice(0, 2).map((r) => ({
+        kind: r.kind,
+        when: r.when,
+        status: r.status,
+        text: String(r.text || "").slice(0, 1200),
+      })),
+    },
+  };
+  try {
+    // The request bar keeps the last trip. A different case must not continue the previous client's trip.
+    if (trip !== toldTrip) parent.sessionStorage.removeItem("travel-agent:active-request:v1");
+    toldTrip = trip;
+  } catch {}
+  parent.dispatchEvent(
+    new parent.CustomEvent("hub:state", { detail: parent.JSON.parse(JSON.stringify(state)) }),
+  );
+}
+function openTool(k) {
+  if (k === "assistant") return askAssistant();
+  go(k);
+}
+function askAssistant() {
+  parent.dispatchEvent(new parent.Event("travel:open-assistant"));
+}
+async function currentTrip() {
+  save();
+  await flushCloud();
+  const trip = await ensureTrip(c);
+  await flushCloud();
+  return trip;
+}
+// Every way out of the office saves the open case first. If saving fails, the agent stays and sees why.
+async function leaveOffice(path) {
+  if (leaving || !/^\/(?!\/)/.test(path)) return;
+  leaving = true;
+  try {
+    save();
+    await flushCloud();
+    parent.location.assign(parent.location.origin + path);
   } catch (err) {
     showToast(err.message);
   } finally {
@@ -275,10 +345,10 @@ async function linkOpened() {
 }
 function linkBody() {
   if (!clerkFrame())
-    return "<p>החיבור לטיולים פועל בכניסה דרך Travel Agent Bot.</p>";
+    return "<p>החיבור לטיולים פועל בכניסה דרך yb-designs.com.</p>";
   const link = linkOf(c),
     note = linkNotes.get(c.id) || {};
-  const go = b("המשך ב־Travel Agent Bot", "link:go", "main"),
+  const go = b("המשך לחיפוש", "link:go", "main"),
     warn = (t) => (t ? '<p class="warn">' + e(t) + "</p>" : ""),
     more = (...items) =>
       "<details><summary>אפשרויות נוספות</summary>" + row(...items) + "</details>";
@@ -319,7 +389,7 @@ function linkBody() {
 }
 function linkPanel(k) {
   return ["home", "cases", "search", "docs", "integrations", "diagnostician"].includes(k)
-    ? box("הטיול ב־Travel Agent Bot", '<div class="stack" id="linkBody">' + linkBody() + "</div>")
+    ? box("הטיול השמור של התיק", '<div class="stack" id="linkBody">' + linkBody() + "</div>")
     : "";
 }
 function paintLink() {
@@ -340,9 +410,9 @@ function askLink(x) {
             f.field +
             '"><option value="">לא החלטתי</option><option value="hub">' +
             e(f.hub === "none" ? "ללא ילדים" : f.hub) +
-            ' · TRAVEL HUB</option><option value="bot">' +
+            ' · התיק במשרד</option><option value="bot">' +
             e(f.bot === "none" ? "ללא ילדים" : f.bot) +
-            " · Travel Agent Bot</option></select></label>",
+            " · הטיול השמור</option></select></label>",
         )
         .join("") +
       b("שמירת הבחירה", "link:save", "main"),
