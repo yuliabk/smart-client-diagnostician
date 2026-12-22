@@ -87,19 +87,22 @@
         </div>
       </div>
 
-      <!-- Main 4-Page Site Navigation -->
+      <!-- Main 5-Page Site Navigation -->
       <nav class="flex overflow-x-auto whitespace-nowrap gap-1.5 pt-2 border-t border-[var(--card-border)]">
         <button type="button" data-page="diagnostician" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
           1. מאבחן לקוח (טופס + הזנה ידנית)
         </button>
+        <button type="button" data-page="miniapps" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
+          2. מיני-אפליקציות המשרד
+        </button>
         <button type="button" data-page="client-form" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
-          2. שאלון לקוח (Google Form חי)
+          3. שאלון לקוח (Google Form חי)
         </button>
         <button type="button" data-page="hub" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
-          3. לוח פניות, גיליון וקבצי משרד
+          4. לוח פניות, גיליון וקבצי משרד
         </button>
         <button type="button" data-page="settings" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
-          4. הגדרות משרד (אוניברסלי)
+          5. הגדרות משרד (אוניברסלי)
         </button>
       </nav>
     </header>
@@ -311,7 +314,207 @@
       </section>
     </main>
 
-    <!-- ==================== PAGE 2: LIVE GOOGLE FORM FOR CLIENTS ==================== -->
+    <!-- ==================== PAGE 2: MINI-APPS HUB & BUILT-IN TOOLS ==================== -->
+    <section id="page-miniapps" class="hidden space-y-4">
+      <!-- Mini-Apps Sub-Nav -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex overflow-x-auto whitespace-nowrap gap-1.5">
+          <button type="button" data-ma="directory" class="ma-tab text-xs font-semibold px-3 py-1.5 rounded-lg border transition">🚀 לוח מיני-אפליקציות</button>
+          <button type="button" data-ma="app7" class="ma-tab text-xs font-semibold px-3 py-1.5 rounded-lg border transition">🗺️ מחקר יעד ומסלול (אפ׳ 7)</button>
+          <button type="button" data-ma="app3" class="ma-tab text-xs font-semibold px-3 py-1.5 rounded-lg border transition">💰 מחשבון הצעת מחיר (אפ׳ 3)</button>
+          <button type="button" data-ma="ics" class="ma-tab text-xs font-semibold px-3 py-1.5 rounded-lg border transition">📅 יומן .ics ותזכורת תשלום</button>
+        </div>
+        <button id="btnToggleAddMiniApp" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition shrink-0">
+          + הוסף מיני-אפ חדש
+        </button>
+      </div>
+
+      <!-- Add / Edit Custom Mini-App Form (Collapsible) -->
+      <form id="addMiniAppForm" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <h3 id="addMiniAppTitle" class="text-sm font-bold">הוספת מיני-אפ חדש לפורטל (אוניברסלי לכל משרד)</h3>
+          <button id="btnCancelMiniApp" type="button" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)]">סגור ✕</button>
+        </div>
+        <input id="maEditId" type="hidden" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <label class="space-y-1 block">
+            <span class="text-xs text-[var(--muted-foreground)]">שם המיני-אפ *</span>
+            <input id="maName" type="text" required placeholder="למשל: אפליקציה 6 — פוסט דיל" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+          </label>
+          <label class="space-y-1 block">
+            <span class="text-xs text-[var(--muted-foreground)]">אייקון (אימוג׳י)</span>
+            <input id="maIcon" type="text" placeholder="✈️" value="⚡" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+          </label>
+          <label class="space-y-1 block">
+            <span class="text-xs text-[var(--muted-foreground)]">קטגוריה</span>
+            <select id="maCategory" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]">
+              <option value="מכירות ולקוחות">מכירות ולקוחות</option>
+              <option value="מסלולים והצעות">מסלולים והצעות</option>
+              <option value="שיווק ותוכן">שיווק ותוכן</option>
+              <option value="משרד וגבייה">משרד וגבייה</option>
+              <option value="כללי">כללי</option>
+            </select>
+          </label>
+          <label class="space-y-1 block">
+            <span class="text-xs text-[var(--muted-foreground)]">אופן פתיחה</span>
+            <select id="maOpenMode" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]">
+              <option value="external">פתיחה בחלון חדש (↗)</option>
+              <option value="embed">הטמעה חיה בתוך הפורטל (iframe)</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="space-y-1 block">
+            <span class="text-xs text-[var(--muted-foreground)]">קישור המיני-אפ (URL — Google Site / Web App / Gem / Sheet / כל אתר)</span>
+            <input id="maUrl" type="url" dir="ltr" placeholder="https://..." class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)] text-right" />
+          </label>
+          <label class="space-y-1 block">
+            <span class="text-xs text-[var(--muted-foreground)]">תיאור קצר</span>
+            <input id="maDesc" type="text" placeholder="מה האפליקציה עושה ומתי להשתמש בה" class="w-full text-xs rounded-lg px-2.5 py-2 bg-[var(--background)] border border-[var(--border)]" />
+          </label>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer">
+            <input id="maCopyBrief" type="checkbox" class="accent-[var(--primary)]" />
+            <span>העתק אוטומטית את בריף הלקוח הנוכחי לפני פתיחת האפליקציה</span>
+          </label>
+          <button type="submit" class="text-xs font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">שמור מיני-אפ</button>
+        </div>
+      </form>
+
+      <!-- SUB-VIEW 1: UNIVERSAL DIRECTORY + EMBED VIEWER -->
+      <div id="ma-panel-directory" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div id="maCatFilters" class="flex flex-wrap gap-1.5"></div>
+          <input id="maSearch" type="text" placeholder="חיפוש מיני-אפ..." class="w-48 text-xs rounded-lg px-3 py-1.5 bg-[var(--card)] border border-[var(--border)]" />
+        </div>
+
+        <!-- Embedded Mini-App Live Iframe Drawer -->
+        <div id="maEmbedContainer" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden">
+          <div class="px-4 py-2.5 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <strong id="maEmbedTitle" class="text-sm">מיני-אפ מוטמע</strong>
+              <a id="maEmbedExternal" href="#" target="_blank" rel="noopener noreferrer" class="text-xs text-[var(--link)] underline">פתח בחלון חדש ↗</a>
+            </div>
+            <button id="btnCloseMaEmbed" type="button" class="text-xs px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">סגור תצוגה ✕</button>
+          </div>
+          <iframe id="maEmbedFrame" title="מיני-אפ מוטמע" class="w-full border-0" style="height:680px;"></iframe>
+        </div>
+
+        <div id="maCardsGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- SUB-VIEW 2: BUILT-IN MINI-APP — APP 7 DESTINATION RESEARCH BRIDGE -->
+      <div id="ma-panel-app7" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">🗺️ מחולל מחקר יעד ומסלול (גשר לאפליקציה 7)</h3>
+            <button id="btnPullToApp7" type="button" class="text-xs px-2.5 py-1 rounded-md border soft-primary text-[var(--primary)]">משוך מהמאבחן</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">יעד / חלופות</span><input id="a7Dest" type="text" placeholder="צפון איטליה / רומא" class="w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">הרכב וגילאים</span><input id="a7Comp" type="text" placeholder="זוג + 2 ילדים" class="w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">מועד ומשך</span><input id="a7Dates" type="text" placeholder="יולי, 8 ימים" class="w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">תקציב משוער</span><input id="a7Budget" type="text" placeholder="25,000 ש״ח" class="w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+          </div>
+          <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">סגנון ודגשים</span><input id="a7Style" type="text" placeholder="טבע, אגמים, כשרות, מעט החלפת מלונות..." class="w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+          <div class="space-y-1.5">
+            <span class="text-xs text-[var(--muted-foreground)] block">מה לכלול במחקר היעד:</span>
+            <div class="flex flex-wrap gap-2 text-xs">
+              <label class="flex items-center gap-1.5"><input type="checkbox" class="a7-opt accent-[var(--primary)]" value="חלוקת ימים לוגית ומסלול יום-אחר-יום" checked /> מסלול יומי</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" class="a7-opt accent-[var(--primary)]" value="אזורי לינה מומלצים לפי קירבה ונוחות" checked /> אזורי לינה</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" class="a7-opt accent-[var(--primary)]" value="אטרקציות מותאמות לגילאים וטיפים להזמנה מראש" checked /> אטרקציות</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" class="a7-opt accent-[var(--primary)]" value="תחבורה (רכב שכור מול רכבות/העברות) ומזג אוויר עונתי" checked /> תחבורה ועונה</label>
+              <label class="flex items-center gap-1.5"><input type="checkbox" class="a7-opt accent-[var(--primary)]" value="התאמת כשרות / שבת / מסעדות מומלצות" /> כשרות/אוכל</label>
+            </div>
+          </div>
+          <button id="btnGenApp7" type="button" class="w-full text-xs font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">הפק בריף ופרומפט מחקר יעד</button>
+        </div>
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">פרומפט מוכן להדבקה באפליקציה 7 / Gemini</h3>
+            <button id="btnCopyApp7" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">העתק פרומפט</button>
+          </div>
+          <textarea id="a7Output" rows="14" class="w-full text-xs sm:text-sm leading-relaxed rounded-lg p-3 bg-[var(--background)] border border-[var(--border)] resize-y"></textarea>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 3: BUILT-IN MINI-APP — APP 3 QUOTE CALCULATOR -->
+      <div id="ma-panel-app3" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">💰 מחשבון הצעת מחיר מהירה (אפליקציה 3)</h3>
+            <button id="btnPullToApp3" type="button" class="text-xs px-2.5 py-1 rounded-md border soft-primary text-[var(--primary)]">משוך מהמאבחן</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">שם לקוח</span><input id="q3Client" type="text" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">יעד ותאריכים</span><input id="q3Trip" type="text" placeholder="רומא • 5 לילות במאי" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">מטבע</span>
+              <select id="q3Curr" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]">
+                <option value="₪">₪ (ש״ח)</option>
+                <option value="$">$ (דולר)</option>
+                <option value="€">€ (יורו)</option>
+              </select>
+            </label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">מספר נוסעים (לחישוב לאדם)</span><input id="q3Pax" type="number" min="1" value="2" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">טיסות (סה״כ)</span><input id="q3Flights" type="number" min="0" value="0" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">לינה / מלונות (סה״כ)</span><input id="q3Hotel" type="number" min="0" value="0" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">העברות / רכב שכור</span><input id="q3Transport" type="number" min="0" value="0" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">אטרקציות / סיורים</span><input id="q3Tours" type="number" min="0" value="0" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">דמי תכנון / עמלת משרד</span><input id="q3Fee" type="number" min="0" value="0" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">תוקף ההצעה / הערת ביטול</span><input id="q3Validity" type="text" value="כפוף לזמינות ומחירי ספקים בעת האישור" class="q3-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+          </div>
+          <div class="p-3 rounded-lg border soft-primary flex items-center justify-between text-xs font-bold">
+            <span>סה״כ הצעה: <span id="q3Total" class="text-[var(--primary)]">0 ₪</span></span>
+            <span>לאדם: <span id="q3PerPax">0 ₪</span></span>
+          </div>
+        </div>
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">הצעת מחיר מסודרת לשליחה בוואטסאפ</h3>
+            <div class="flex gap-2">
+              <button id="btnCopyApp3" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">העתק הצעה</button>
+              <a id="btnWaApp3" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3 py-1.5 rounded-lg border soft-success">שלח בוואטסאפ ↗</a>
+            </div>
+          </div>
+          <textarea id="q3Output" rows="13" class="w-full text-xs sm:text-sm leading-relaxed rounded-lg p-3 bg-[var(--background)] border border-[var(--border)] resize-y"></textarea>
+        </div>
+      </div>
+
+      <!-- SUB-VIEW 4: BUILT-IN MINI-APP — ICS CALENDAR & PAYMENT REMINDER -->
+      <div id="ma-panel-ics" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">📅 יוצר יומן (.ics) ותזכורת תשלום</h3>
+            <button id="btnPullToIcs" type="button" class="text-xs px-2.5 py-1 rounded-md border soft-primary text-[var(--primary)]">משוך מהמאבחן</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">שם לקוח</span><input id="icsClient" type="text" class="ics-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">יעד / תיק</span><input id="icsDest" type="text" placeholder="רומא" class="ics-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">תאריך יציאה</span><input id="icsDepart" type="date" class="ics-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">תאריך חזרה</span><input id="icsReturn" type="date" class="ics-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">מועד תשלום יתרה ללקוח</span><input id="icsPayDue" type="date" class="ics-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">דדליין ביטול/תשלום ספק</span><input id="icsSupplierDue" type="date" class="ics-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">יתרה לתשלום</span><input id="icsBalance" type="text" placeholder="8,500 ₪" class="ics-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+            <label class="space-y-1 block"><span class="text-xs text-[var(--muted-foreground)]">מספר הזמנה / תיק</span><input id="icsRef" type="text" placeholder="TRV-2026-01" class="ics-in w-full text-xs rounded-lg px-2.5 py-1.5 bg-[var(--background)] border border-[var(--border)]" /></label>
+          </div>
+          <button id="btnDownloadIcs" type="button" class="w-full text-xs font-semibold px-4 py-2 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">הורד קובץ תזכורות ליומן (.ics)</button>
+          <p class="text-xs text-[var(--muted-foreground)]">הקובץ כולל אוטומטית: בדיקת דרכון (60 יום), ביטוח נסיעות (21 יום), צ׳ק-אין (48 שעות), גביית יתרה, דדליין ספק ומשוב חזרה.</p>
+        </div>
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">הודעת תזכורת תשלום מנומסת ללקוח</h3>
+            <div class="flex gap-2">
+              <button id="btnCopyIcsMsg" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)]">העתק תזכורת</button>
+              <a id="btnWaIcsMsg" href="#" target="_blank" rel="noopener noreferrer" class="text-xs font-medium px-3 py-1.5 rounded-lg border soft-success">שלח בוואטסאפ ↗</a>
+            </div>
+          </div>
+          <textarea id="icsMsgOut" rows="12" class="w-full text-xs sm:text-sm leading-relaxed rounded-lg p-3 bg-[var(--background)] border border-[var(--border)] resize-y"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAGE 3: LIVE GOOGLE FORM FOR CLIENTS ==================== -->
     <section id="page-client-form" class="hidden space-y-4">
       <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
@@ -461,7 +664,23 @@
 
     function setPage(p) {
       state.page = p;
-      ['diagnostician','client-form','hub','settings'].forEach(id => $('page-' + id).classList.toggle('hidden', id !== p));
+      if (p === 'miniapps') {
+        const client = JSON.stringify([$('clientName').value.trim(), $('clientPhone').value.replace(/\D/g,'')]);
+        const brief = JSON.stringify([client, state.fields]);
+        if (state.miniBrief !== brief) {
+          if (state.miniClient !== undefined && state.miniClient !== client) {
+            document.querySelectorAll('.q3-in, .ics-in').forEach(el => {
+              el.value = el.tagName === 'SELECT' ? el.options[0].value : el.defaultValue;
+            });
+          }
+          state.miniClient = client;
+          state.miniBrief = brief;
+          pullBriefToApp7(false);
+          pullBriefToApp3(false);
+          pullBriefToIcs(false);
+        }
+      }
+      ['diagnostician','miniapps','client-form','hub','settings'].forEach(id => $('page-' + id).classList.toggle('hidden', id !== p));
       document.querySelectorAll('.nav-btn').forEach(btn => {
         const active = btn.dataset.page === p;
         btn.className = 'nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition ' + (
@@ -855,17 +1074,416 @@
     };
     $('btnExportOffice').onclick = () => {
       saveOffice(false);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ office: state.office }, null, 2)], { type:'application/json' })); a.download = 'office-profile.json'; a.click();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ office: state.office, miniApps: state.miniApps }, null, 2)], { type:'application/json' })); a.download = 'office-profile.json'; a.click();
     };
     $('btnImportOffice').onclick = () => $('importOfficeFile').click();
     $('importOfficeFile').onchange = e => {
       const f = e.target.files[0]; if (!f) return;
-      const r = new FileReader(); r.onload = () => { try { const d = JSON.parse(String(r.result||'{}')); state.office = { ...DEFAULT_OFFICE, ...(d.office||d) }; saveOffice(false); showToast('פרופיל המשרד יובא'); } catch { showToast('קובץ לא תקין'); } }; r.readAsText(f); e.target.value = '';
+      const r = new FileReader(); r.onload = () => {
+        try {
+          const d = JSON.parse(String(r.result||'{}'));
+          if (!d || typeof d !== 'object' || Array.isArray(d)) throw Error();
+          if (d.miniApps !== undefined && (!Array.isArray(d.miniApps) ||
+              d.miniApps.some(m => !m || typeof m.name !== 'string' || typeof m.id !== 'string' ||
+                (m.url && !validMiniUrl(m.url)) || (m.builtinTab && !['app7','app3','ics'].includes(m.builtinTab))))) throw Error();
+          const office = { ...DEFAULT_OFFICE, ...(d.office||d) };
+          for (const key of Object.keys(DEFAULT_OFFICE)) {
+            if (key.endsWith('Url') && office[key] && !validMiniUrl(office[key])) throw Error();
+          }
+          state.office = office;
+          if (Array.isArray(d.miniApps)) {
+            state.miniApps = d.miniApps;
+            persistMiniApps();
+          }
+          applyOfficeUI(); saveOffice(false); renderMiniApps(); showToast('פרופיל המשרד והמיני-אפליקציות יובאו!');
+        } catch { showToast('קובץ לא תקין'); }
+      }; r.readAsText(f); e.target.value = '';
     };
+
+    /* ==================== MINI-APPS HUB + 3 BUILT-IN MINI-APPS ==================== */
+    const STORAGE_MINIAPPS = 'brichka_portal_miniapps_v1';
+    const DEFAULT_MINIAPPS = [
+      {
+        id: 'ma_app7', name: 'אפליקציה 7 — מחקר יעד ובניית מסלול', icon: '🗺️',
+        category: 'מסלולים והצעות', desc: 'מחקר עומק ליעד, אזורי לינה ומסלול יום-אחר-יום על בסיס הבריף מהמאבחן.',
+        url: '', openMode: 'external', copyBrief: true, builtinTab: 'app7'
+      },
+      {
+        id: 'ma_app3', name: 'אפליקציה 3 — הצעת מחיר ותמחור', icon: '💰',
+        category: 'מסלולים והצעות', desc: 'מחשבון תמחור (טיסות, לינה, העברות, עמלה) והפקת הצעה מסודרת לוואטסאפ.',
+        url: '', openMode: 'external', copyBrief: true, builtinTab: 'app3'
+      },
+      {
+        id: 'ma_app6', name: 'אפליקציה 6 — מחולל פוסט דיל בודד', icon: '📣',
+        category: 'שיווק ותוכן', desc: 'יצירת פוסט מכירה לדיל בודד לפייסבוק, אינסטגרם ווואטסאפ (הדביקו קישור לאפליקציה בעריכה).',
+        url: '', openMode: 'external', copyBrief: false
+      },
+      {
+        id: 'ma_content', name: 'בונה טקסטים לאתר ותוכן ערך שוטף', icon: '✍️',
+        category: 'שיווק ותוכן', desc: 'גיליון לוח תוכן שבועי, עמודי אתר, קול אישי וסטודיו ויזואלי לסוכנות.',
+        url: 'https://docs.google.com/spreadsheets/d/14ZiiwFk6-k5BS7Ob8WQumrB7PxeNnnFBFcdRFmHMjIw/edit',
+        openMode: 'external', copyBrief: false
+      },
+      {
+        id: 'ma_office_ics', name: 'עוזר משרד, יומן וגבייה (.ics + תשלומים)', icon: '📅',
+        category: 'משרד וגבייה', desc: 'תיקי נסיעות, תזכורות יומן .ics, דדליינים לספקים ותזכורות תשלום מנומסות.',
+        url: 'https://docs.google.com/spreadsheets/d/1kkkZc-HYkR69DbChpMvD9y91xLR_XsVpKZA9UUKSc1c/edit',
+        openMode: 'external', copyBrief: false, builtinTab: 'ics'
+      }
+    ];
+
+    state.miniApps = [];
+    state.maSubTab = 'directory';
+    state.maCat = 'הכול';
+
+    function loadMiniApps() {
+      try {
+        const raw = localStorage.getItem(STORAGE_MINIAPPS);
+        state.miniApps = raw ? JSON.parse(raw) : DEFAULT_MINIAPPS.map(m => ({ ...m }));
+      } catch {
+        state.miniApps = DEFAULT_MINIAPPS.map(m => ({ ...m }));
+      }
+      renderMiniApps();
+    }
+    function persistMiniApps() {
+      try { localStorage.setItem(STORAGE_MINIAPPS, JSON.stringify(state.miniApps)); } catch {}
+      renderMiniApps();
+    }
+
+    function setMaTab(tab) {
+      state.maSubTab = tab;
+      ['directory','app7','app3','ics'].forEach(t => $('ma-panel-' + t).classList.toggle('hidden', t !== tab));
+      document.querySelectorAll('.ma-tab').forEach(btn => {
+        const a = btn.dataset.ma === tab;
+        btn.className = 'ma-tab text-xs font-semibold px-3 py-1.5 rounded-lg border transition ' + (
+          a ? 'soft-primary text-[var(--primary)]' : 'border-[var(--card-border)] bg-[var(--background)] text-[var(--muted-foreground)]'
+        );
+      });
+
+    }
+
+    function validMiniUrl(url) {
+      try { return ['https:', 'http:'].includes(new URL(url).protocol); }
+      catch { return false; }
+    }
+    function cardText(value) {
+      const span = document.createElement('span');
+      span.textContent = String(value);
+      return span.innerHTML;
+    }
+    function renderMiniApps() {
+      const cats = ['הכול', ...new Set(state.miniApps.map(m => m.category || 'כללי'))];
+      const catBox = $('maCatFilters'); catBox.innerHTML = '';
+      cats.forEach(c => {
+        const b = document.createElement('button'); b.type = 'button';
+        const active = state.maCat === c;
+        b.className = 'text-xs px-2.5 py-1 rounded-md border transition ' + (active ? 'soft-primary text-[var(--primary)] font-semibold' : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--muted-foreground)]');
+        b.textContent = c;
+        b.onclick = () => { state.maCat = c; renderMiniApps(); };
+        catBox.appendChild(b);
+      });
+
+      const q = ($('maSearch').value || '').trim().toLowerCase();
+      const list = state.miniApps.filter(m => {
+        if (state.maCat !== 'הכול' && (m.category || 'כללי') !== state.maCat) return false;
+        if (!q) return true;
+        return [m.name, m.desc, m.category].join(' ').toLowerCase().includes(q);
+      });
+
+      const grid = $('maCardsGrid'); grid.innerHTML = '';
+      if (!list.length) {
+        grid.innerHTML = '<div class="col-span-full text-xs text-[var(--muted-foreground)] py-8 text-center border border-dashed border-[var(--card-border)] rounded-xl">לא נמצאו מיני-אפליקציות תואמות.</div>';
+        return;
+      }
+
+      list.forEach(app => {
+        const card = document.createElement('div');
+        card.className = 'bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-col justify-between gap-3';
+        card.innerHTML = `
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xl shrink-0">${cardText(app.icon || '⚡')}</span>
+                <h3 class="text-sm font-bold leading-snug truncate">${cardText(app.name)}</h3>
+              </div>
+              <span class="text-xs px-2 py-0.5 rounded-full border soft-muted text-[var(--muted-foreground)] shrink-0">${cardText(app.category || 'כללי')}</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${cardText(app.desc || '')}</p>
+          </div>
+        `;
+        const actions = document.createElement('div');
+        actions.className = 'flex flex-wrap items-center gap-1.5 pt-2 border-t border-[var(--card-border)]';
+
+        if (app.builtinTab) {
+          const bIn = document.createElement('button'); bIn.type = 'button';
+          bIn.className = 'text-xs font-semibold px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90';
+          bIn.textContent = 'פתח כלי מובנה';
+          bIn.onclick = () => setMaTab(app.builtinTab);
+          actions.appendChild(bIn);
+        }
+
+        if (validMiniUrl(app.url)) {
+          const bOpen = document.createElement('button'); bOpen.type = 'button';
+          bOpen.className = 'text-xs font-medium px-2.5 py-1.5 rounded-lg border soft-primary text-[var(--primary)] hover:opacity-85';
+          bOpen.textContent = app.openMode === 'embed' ? 'הטמע כאן' : (app.copyBrief ? 'העתק בריף ופתח ↗' : 'פתח קישור ↗');
+          bOpen.onclick = () => {
+            if (app.copyBrief && $('briefOutput').value.trim()) {
+              copyText($('briefOutput').value, 'הבריף הועתק — מעביר לאפליקציה!');
+            }
+            if (app.openMode === 'embed') {
+              $('maEmbedTitle').textContent = `${app.icon || ''} ${app.name}`;
+              $('maEmbedExternal').href = app.url;
+              $('maEmbedFrame').src = app.url;
+              $('maEmbedContainer').classList.remove('hidden');
+              $('maEmbedContainer').scrollIntoView({ behavior: 'smooth', block: 'start' });
+            } else {
+              window.open(app.url, '_blank', 'noopener,noreferrer');
+            }
+          };
+          actions.appendChild(bOpen);
+        }
+
+        const bEdit = document.createElement('button'); bEdit.type = 'button';
+        bEdit.className = 'text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] mr-auto';
+        bEdit.textContent = 'ערוך';
+        bEdit.onclick = () => openMiniAppEditor(app);
+
+        const bDel = document.createElement('button'); bDel.type = 'button';
+        bDel.className = 'text-xs px-2 py-1.5 rounded-lg border border-[var(--border)] bg-[var(--background)] text-[var(--muted-foreground)] hover:text-[var(--error)]';
+        bDel.textContent = 'מחק';
+        bDel.onclick = () => { state.miniApps = state.miniApps.filter(x => x.id !== app.id); persistMiniApps(); showToast('המיני-אפ הוסר'); };
+
+        actions.append(bEdit, bDel);
+        card.appendChild(actions);
+        grid.appendChild(card);
+      });
+    }
+
+    function openMiniAppEditor(app = null) {
+      $('addMiniAppForm').classList.remove('hidden');
+      $('addMiniAppTitle').textContent = app ? `עריכת מיני-אפ: ${app.name}` : 'הוספת מיני-אפ חדש לפורטל (אוניברסלי לכל משרד)';
+      $('maEditId').value = app ? app.id : '';
+      $('maName').value = app ? app.name : '';
+      $('maIcon').value = app ? (app.icon || '⚡') : '⚡';
+      $('maCategory').value = app ? (app.category || 'כללי') : 'מסלולים והצעות';
+      $('maOpenMode').value = app ? (app.openMode || 'external') : 'external';
+      $('maUrl').value = app ? (app.url || '') : '';
+      $('maDesc').value = app ? (app.desc || '') : '';
+      $('maCopyBrief').checked = Boolean(app && app.copyBrief);
+      $('maName').focus();
+    }
+
+    $('btnToggleAddMiniApp').onclick = () => openMiniAppEditor(null);
+    $('btnCancelMiniApp').onclick = () => $('addMiniAppForm').classList.add('hidden');
+    $('btnCloseMaEmbed').onclick = () => { $('maEmbedContainer').classList.add('hidden'); $('maEmbedFrame').src = 'about:blank'; };
+    $('maSearch').oninput = renderMiniApps;
+    $('addMiniAppForm').onsubmit = e => {
+      e.preventDefault();
+      const editId = $('maEditId').value.trim();
+      const payload = {
+        id: editId || 'ma_' + Date.now(),
+        name: $('maName').value.trim(),
+        icon: $('maIcon').value.trim() || '⚡',
+        category: $('maCategory').value,
+        openMode: $('maOpenMode').value,
+        url: $('maUrl').value.trim(),
+        desc: $('maDesc').value.trim(),
+        copyBrief: $('maCopyBrief').checked
+      };
+      if (payload.url && !validMiniUrl(payload.url)) return showToast('יש להזין קישור http או https תקין');
+      if (editId) {
+        const idx = state.miniApps.findIndex(x => x.id === editId);
+        if (idx >= 0) state.miniApps[idx] = { ...state.miniApps[idx], ...payload };
+      } else {
+        state.miniApps.unshift(payload);
+      }
+      persistMiniApps();
+      $('addMiniAppForm').classList.add('hidden');
+      showToast(editId ? 'המיני-אפ עודכן!' : 'מיני-אפ חדש נוסף לפורטל!');
+    };
+    document.querySelectorAll('.ma-tab').forEach(b => b.onclick = () => setMaTab(b.dataset.ma));
+
+    /* Built-in Mini-App 1: App 7 Destination Research Prompt Builder */
+    function pullBriefToApp7(toastIt = true) {
+      $('a7Dest').value = state.fields.destination || '';
+      $('a7Comp').value = state.fields.composition || '';
+      $('a7Dates').value = state.fields.dates || '';
+      $('a7Budget').value = state.fields.budget || '';
+      $('a7Style').value = [state.fields.style, state.fields.special].filter(Boolean).join(' | ');
+      genApp7Prompt();
+      if (toastIt) showToast('פרטי הלקוח נמשכו מהמאבחן!');
+    }
+    function genApp7Prompt() {
+      const opts = Array.from(document.querySelectorAll('.a7-opt:checked')).map(c => '- ' + c.value);
+      const dest = $('a7Dest').value.trim() || '[יעד להשלמה]';
+      const prompt = [
+        `פעל כמומחה תכנון טיולים ומחקר יעדים עבור סוכנות נסיעות${state.office.name ? ' (' + state.office.name + ')' : ''}.`,
+        `בנה מחקר יעד מקצועי ומעשי בעברית לפי הבריף הבא:`,
+        '',
+        `• יעד / חלופות: ${dest}`,
+        `• הרכב נוסעים: ${$('a7Comp').value.trim() || 'לא צוין'}`,
+        `• מועד ומשך: ${$('a7Dates').value.trim() || 'לא צוין'}`,
+        `• תקציב משוער: ${$('a7Budget').value.trim() || 'לא צוין'}`,
+        `• סגנון ודגשים: ${$('a7Style').value.trim() || 'לא צוין'}`,
+        '',
+        'דרישות לפלט:',
+        ...(opts.length ? opts : ['- חלוקת ימים לוגית ואזורי לינה מומלצים']),
+        '- כתוב בעברית טבעית, תכליתית ומוכנה לשימוש סוכן (בלי קלישאות).',
+        '- ציין בסוף 3 נקודות בדיקה קריטיות לפני סגירת הזמנות (טיסות, עומסים, הזמנות מראש).'
+      ].join('\n');
+      $('a7Output').value = prompt;
+    }
+    $('btnPullToApp7').onclick = () => pullBriefToApp7(true);
+    $('btnGenApp7').onclick = () => { genApp7Prompt(); showToast('פרומפט מחקר היעד הופק!'); };
+    $('btnCopyApp7').onclick = () => copyText($('a7Output').value, 'פרומפט מחקר היעד הועתק לאפליקציה 7!');
+
+    /* Built-in Mini-App 2: App 3 Quote Calculator */
+    function syncMiniWa(link, output, name) {
+      const sameClient = $(name).value.trim() === $('clientName').value.trim();
+      let phone = sameClient ? $('clientPhone').value.replace(/\D/g, '') : '';
+      if (phone.startsWith('00')) phone = phone.slice(2);
+      else if (phone.startsWith('0')) phone = '972' + phone.slice(1);
+      $(link).href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent($(output).value);
+    }
+    $('q3Output').oninput = () => syncMiniWa('btnWaApp3', 'q3Output', 'q3Client');
+    $('icsMsgOut').oninput = () => syncMiniWa('btnWaIcsMsg', 'icsMsgOut', 'icsClient');
+    function pullBriefToApp3(toastIt = true) {
+      $('q3Client').value = $('clientName').value.trim();
+      $('q3Trip').value = [state.fields.destination, state.fields.dates].filter(Boolean).join(' • ');
+      const group = state.fields.composition || '';
+      const family = group.match(/(זוג|\d+)\s*(?:מבוגרים|הורים)?\s*(?:\+|ו[- ]?)\s*(\d+)/);
+      const count = family ? (family[1] === 'זוג' ? 2 : Number(family[1])) + Number(family[2])
+        : /זוג/.test(group) ? 2 : /יחיד/.test(group) ? 1 : Number(group.match(/\d+/)?.[0]) || 2;
+      $('q3Pax').value = Math.max(1, count);
+      recalcApp3();
+      if (toastIt) showToast('פרטי הלקוח נמשכו למחשבון ההצעה!');
+    }
+    function recalcApp3() {
+      const cur = $('q3Curr').value;
+      const pax = Math.max(1, Number($('q3Pax').value) || 1);
+      const flights = Number($('q3Flights').value) || 0;
+      const hotel = Number($('q3Hotel').value) || 0;
+      const transport = Number($('q3Transport').value) || 0;
+      const tours = Number($('q3Tours').value) || 0;
+      const fee = Number($('q3Fee').value) || 0;
+      const total = flights + hotel + transport + tours + fee;
+      const perPax = total / pax;
+      const fmt = n => `${n.toLocaleString('he-IL', {maximumFractionDigits: 2})} ${cur}`;
+      $('q3Total').textContent = fmt(total);
+      $('q3PerPax').textContent = fmt(perPax);
+
+      const client = $('q3Client').value.trim();
+      const trip = $('q3Trip').value.trim() || 'החופשה שלכם';
+      const lines = [
+        `היי${client ? ' ' + client : ''}! הכנתי עבורכם הצעת מחיר מסודרת ל-*${trip}* ✈️`,
+        ''
+      ];
+      if (flights) lines.push(`• *טיסות:* ${fmt(flights)}`);
+      if (hotel) lines.push(`• *לינה ומלונות:* ${fmt(hotel)}`);
+      if (transport) lines.push(`• *העברות / רכב שכור:* ${fmt(transport)}`);
+      if (tours) lines.push(`• *אטרקציות וסיורים:* ${fmt(tours)}`);
+      if (fee) lines.push(`• *תכנון וליווי אישי:* ${fmt(fee)}`);
+      lines.push('', `*סה״כ להצעה (${pax} נוסעים): ${fmt(total)}*`, `*ממוצע לנוסע: ${fmt(perPax)}*`);
+      if ($('q3Validity').value.trim()) lines.push('', `_${$('q3Validity').value.trim()}_`);
+      if (state.office.disclosureUrl) lines.push(`גילוי נאות ותנאי שירות: ${state.office.disclosureUrl}`);
+      lines.push('', 'אם הכיוון מתאים לכם — אשמח להתקדם לבדיקת זמינות ושריון 🙌');
+      if (state.agentName) lines.push(state.agentName);
+      const msg = lines.join('\n');
+      $('q3Output').value = msg;
+
+      syncMiniWa('btnWaApp3', 'q3Output', 'q3Client');
+    }
+    document.querySelectorAll('.q3-in').forEach(el => { el.oninput = recalcApp3; el.onchange = recalcApp3; });
+    $('btnPullToApp3').onclick = () => pullBriefToApp3(true);
+    $('btnCopyApp3').onclick = () => copyText($('q3Output').value, 'הצעת המחיר הועתקה!');
+
+    /* Built-in Mini-App 3: .ics Calendar & Payment Reminder */
+    function pullBriefToIcs(toastIt = true) {
+      $('icsClient').value = $('clientName').value.trim();
+      $('icsDest').value = state.fields.destination || '';
+      buildIcsPaymentMsg();
+      if (toastIt) showToast('פרטי הלקוח נמשכו ליומן וגבייה!');
+    }
+    function buildIcsPaymentMsg() {
+      const client = $('icsClient').value.trim();
+      const dest = $('icsDest').value.trim() || 'הנסיעה הקרובה';
+      const bal = $('icsBalance').value.trim() || '[יתרה לתשלום]';
+      const due = $('icsPayDue').value ? new Date($('icsPayDue').value + 'T00:00:00').toLocaleDateString('he-IL') : '[תאריך יעד]';
+      const ref = $('icsRef').value.trim();
+      const msg = [
+        `היי${client ? ' ' + client : ''}! מקווה שהכול מעולה 😊`,
+        '',
+        `תזכורת נעימה לקראת *${dest}*${ref ? ` (תיק ${ref})` : ''}:`,
+        `• *יתרה להסדרה:* ${bal}`,
+        `• *מועד תשלום:* ${due}`,
+        '',
+        'הסדרת התשלום תבטיח את שריון ההזמנה והפקת כל מסמכי הנסיעה בזמן.',
+        'בנוסף, כדאי לוודא שדרכונים בתוקף מעל 6 חודשים וביטוח הנסיעות מסודר ✈️',
+        '',
+        'לכל שאלה אני כאן,',
+        state.agentName || (state.office.name || '')
+      ].filter(Boolean).join('\n');
+      $('icsMsgOut').value = msg;
+      syncMiniWa('btnWaIcsMsg', 'icsMsgOut', 'icsClient');
+    }
+    function downloadIcsFile() {
+      const client = $('icsClient').value.trim() || 'לקוח';
+      const dest = $('icsDest').value.trim() || 'טיול';
+      const ref = $('icsRef').value.trim() || 'CASE';
+      const events = [];
+      const addDays = (iso, delta) => {
+        const d = new Date(iso + 'T09:00:00');
+        d.setDate(d.getDate() + delta);
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T090000`;
+      };
+      const icsText = value => value.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n');
+      const pushEv = (dateIso, delta, summary, desc) => {
+        if (!dateIso) return;
+        const dt = addDays(dateIso, delta);
+        events.push([
+          'BEGIN:VEVENT',
+          `UID:${ref}-${delta}-${Date.now()}-${events.length}@smart-diagnostician`,
+          `DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').slice(0,15)}Z`,
+          `DTSTART;TZID=Asia/Jerusalem:${dt}`,
+          `DTEND;TZID=Asia/Jerusalem:${dt.replace('T090000','T093000')}`,
+          `SUMMARY:${icsText(summary)}`,
+          `DESCRIPTION:${icsText(desc)}`,
+          'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(summary)}`, 'END:VALARM',
+          'END:VEVENT'
+        ].join('\r\n'));
+      };
+      const dep = $('icsDepart').value, ret = $('icsReturn').value, pay = $('icsPayDue').value, sup = $('icsSupplierDue').value;
+      pushEv(dep, -60, `בדיקת דרכון וויזה — ${client} (${dest})`, `תיק ${ref}: לוודא תוקף דרכון 6+ חודשים`);
+      pushEv(dep, -21, `ביטוח נסיעות — ${client} (${dest})`, `תיק ${ref}: לוודא הפקת ביטוח נסיעות`);
+      pushEv(dep, -2, `צ׳ק-אין ומסמכי נסיעה — ${client} (${dest})`, `תיק ${ref}: שליחת כרטיסים וואוצ׳רים`);
+      pushEv(pay, -5, `תזכורת גביית יתרה (5 ימים) — ${client}`, `יתרה: ${$('icsBalance').value || ''}`);
+      pushEv(pay, 0, `מועד תשלום לקוח — ${client} (${dest})`, `יתרה: ${$('icsBalance').value || ''}`);
+      pushEv(sup, -3, `דדליין ספק / ביטול — ${client} (${dest})`, `תיק ${ref}: לבדוק תשלום/תנאי ביטול ספק`);
+      pushEv(ret, 1, `משוב לקוח לאחר חזרה — ${client} (${dest})`, `תיק ${ref}: הודעת ברוכים השבים ובקשת משוב`);
+
+      if (!events.length) return showToast('הזן לפחות תאריך יציאה או מועד תשלום כדי ליצור קובץ .ics');
+      const ics = [
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Smart Client Diagnostician//HE',
+        'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-TIMEZONE:Asia/Jerusalem',
+        ...events, 'END:VCALENDAR'
+      ].join('\r\n') + '\r\n';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8;' }));
+      a.download = `${ref.replace(/[^\w-]+/g,'_')}_reminders.ics`;
+      a.click();
+      showToast(`נוצר קובץ יומן עם ${events.length} תזכורות!`);
+    }
+    document.querySelectorAll('.ics-in').forEach(el => { el.oninput = buildIcsPaymentMsg; el.onchange = buildIcsPaymentMsg; });
+    $('btnPullToIcs').onclick = () => pullBriefToIcs(true);
+    $('btnDownloadIcs').onclick = downloadIcsFile;
+    $('btnCopyIcsMsg').onclick = () => copyText($('icsMsgOut').value, 'תזכורת התשלום הועתקה!');
 
     // Init
     try { state.history = JSON.parse(localStorage.getItem(STORAGE_HIST) || '[]'); } catch {}
-    loadAgent(); loadOffice(); renderStyleChips(); setPage('diagnostician'); setInputMode('form'); setActiveTab('whatsapp'); renderReadiness(); renderHistory();
+    loadAgent(); loadOffice(); loadMiniApps(); renderStyleChips();
+    setPage('diagnostician'); setMaTab('directory'); setInputMode('form'); setActiveTab('whatsapp');
+    renderReadiness(); renderHistory(); recalcApp3(); buildIcsPaymentMsg();
   </script>
 </body>
 </html>
