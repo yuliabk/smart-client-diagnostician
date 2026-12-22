@@ -527,19 +527,6 @@ function smartFields() {
       { allowCustom: false, placeholder: "סיכוי סגירה…" },
     );
   }
-  if ($("d_liveKids")) {
-    upgradeSelect(
-      $("d_liveKids"),
-      [
-        { value: "", label: "ללא ילדים" },
-        ...Array.from({ length: 18 }, (_, i) => ({
-          value: String(i),
-          label: `ילד בגיל ${i}`,
-        })),
-      ],
-      { allowCustom: true, placeholder: "ללא ילדים" },
-    );
-  }
   // Dynamic table dropdown upgrades
   const people = [
     state.agentName,
@@ -742,6 +729,7 @@ function autofillTrip() {
   const comp = parseComposition(party);
   if (comp) {
     put("liveAdults", String(Math.min(9, comp.adults)));
+    if (comp.kids && !d.liveKids) put("kidCount", String(Math.min(8, comp.kids)));
     if (total(c) === 0 && (!$("q3Pax")?.value || $("q3Pax").value === "1")) {
       $("q3Pax").value = String(Math.min(20, comp.adults + comp.kids));
     }

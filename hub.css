@@ -1083,3 +1083,29 @@ input[type="date"] {
   }
 }
 
+
+#kidsBox { display: contents; }
+.answer { border: 1px solid var(--border); border-radius: 14px; padding: 14px; }
+.answer > summary { cursor: pointer; line-height: 2; }
+.answer[open] > summary { margin-bottom: 12px; }
+.answer h3 { margin: 14px 0 8px; font-size: 1.05rem; }
+.resultGrid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); }
+.resultCard { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--card); overflow-wrap: anywhere; min-width: 0; }
+.resultCard header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; position: static; padding: 0; background: none; border: 0; }
+.resultCard h3 { margin: 0 0 6px; font-size: 1.08rem; }
+.resultCard p { margin: 0; }
+.resultCard footer { margin-top: auto; }
+.resultCard .tag.alt { background: #fff0d6; color: #7a4a00; }
+.cardPrice { text-align: end; flex-shrink: 0; }
+.cardPrice strong { display: block; font-size: 1.35rem; color: var(--link); white-space: nowrap; }
+.cardPrice small { font-size: 0.8rem; }
+.cardPhoto { width: calc(100% + 32px); max-width: none; height: 170px; object-fit: cover; margin: -16px -16px 0; border-radius: 16px 16px 0 0; }
+.cardLeg { padding: 12px; border-radius: 12px; background: var(--tint); display: grid; gap: 6px; }
+.cardLeg .between { flex-wrap: wrap; gap: 4px 10px; font-size: 0.9rem; }
+.cardLeg ul { margin: 0; padding: 0; list-style: none; font-size: 0.86rem; }
+.cardRoute { display: flex; align-items: center; gap: 12px; }
+.cardRoute strong { display: block; font-size: 1.3rem; }
+.cardRoute i { flex: 1; border-top: 2px dashed var(--accent); }
+.cardFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin: 0; }
+.cardFacts dt { font-size: 0.8rem; opacity: 0.75; }
+.cardFacts dd { margin: 0; font-weight: 600; font-size: 0.93rem; }
