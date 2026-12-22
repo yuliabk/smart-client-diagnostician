@@ -43,8 +43,8 @@ function streetPanel() {
   const code =
     findPlace(c.data.liveDest || c.v.fDestination)?.[1]?.[0] || c.data.liveTo;
   return box(
-    "מפת רחובות וניווט רגלי",
-    "<p>בחרו אזור עם חיבור לרשת. אחרי ההורדה שמרו את התיק המוצפן למטה כדי לקחת את המפה לדרך. בכל עותק נשמר אזור אחד. בבקשת המפה נשלח ל־OpenFreeMap אזור המפה בלבד.</p>" +
+    "ניווט ברכב וברגל ללא אינטרנט",
+    "<p>בחרו אזור עם חיבור לרשת. אחרי ההורדה שמרו את התיק המוצפן למטה כדי לקחת את המפה לדרך. בכל עותק נשמר אזור אחד. רק אזור המפה נשלח לספקי המפות OpenFreeMap ו־Private.coffee. היעד המדויק ומיקום ה־GPS נשארים במכשיר.</p><label>מצב ניווט<select id=navMode><option value=walk>הליכה</option><option value=car>רכב והליכה עם קול בעברית</option></select></label>" +
       pair(
         '<label>מרכז המפה<select id="navCity"><option value="">קואורדינטות לבחירה</option>' +
           regionCenters
@@ -89,6 +89,10 @@ function setupArea() {
     lat.value = a?.[2] ?? "";
     lon.value = a?.[3] ?? "";
   }
+  const travel = $("navMode");
+  travel.onchange = () => {
+    size.value = travel.value === "car" ? "1" : "0";
+  };
   city.onchange = choose;
   choose();
   lat.oninput = lon.oninput = () => (city.value = "");
@@ -102,15 +106,37 @@ function setupArea() {
         "המפה מוכנה לצירוף · " +
         area.name +
         " · יש לשמור עותק מוצפן אחרי ההורדה";
+      if (area.roadError)
+        msg.textContent =
+          "נתוני הנהיגה לא זמינים כרגע. המפה מתאימה להליכה בלבד. נסו שוב לפני הנסיעה.";
+      else if (area.roads) msg.textContent += " · כולל ניווט ברכב וקול בעברית";
       stopTripNav = showNavigation(root, area);
     } else msg.textContent = "עדיין לא צורפה מפת רחובות";
   }
   draw();
+  const currentSelection = activeStreetMap;
+  if (currentSelection?.owner !== owner && typeof selectedMap === "function") {
+    selectedMap(owner)
+      .then((area) => {
+        if (
+          area &&
+          currentSelection === activeStreetMap &&
+          root.isConnected &&
+          owner === c
+        ) {
+          activeStreetMap = { owner, area };
+          draw();
+        }
+      })
+      .catch(() => {});
+  }
   del.onclick = () => {
-    activeStreetMap = null;
+    activeStreetMap = { owner, area: null };
     draw();
+    queueOfflineSync();
   };
   btn.onclick = async () => {
+    const requestCar = travel.value === "car";
     const a = lat.valueAsNumber,
       b = lon.valueAsNumber,
       n = Number(size.value);
@@ -150,7 +176,8 @@ function setupArea() {
       return r;
     }
     try {
-      btn.disabled = del.disabled = true;
+      for (const node of [btn, del, city, lat, lon, size, travel])
+        node.disabled = true;
       msg.textContent = "מתחברים ל־OpenFreeMap…";
       const { streets } = await import(tripAssets("streets.mjs"));
       const template = (
@@ -176,7 +203,7 @@ function setupArea() {
       if (!features.some((f) => f[0] === "walk"))
         throw Error("לא נמצאו רחובות באזור זה");
       if (c !== owner || !root.isConnected) return;
-      activeStreetMap = {
+      const downloaded = {
         owner,
         area: {
           name,
@@ -188,6 +215,20 @@ function setupArea() {
           date: new Date().toISOString().slice(0, 10),
         },
       };
+      if (requestCar) {
+        msg.textContent = "מכינים כבישים, כיווני נסיעה והנחיות קוליות בעברית…";
+        try {
+          Object.assign(
+            downloaded.area,
+            await roadDownload(downloaded.area, tx, ty, n),
+          );
+        } catch {
+          downloaded.area.roadError = true;
+        }
+      }
+      if (c !== owner || !root.isConnected) return;
+      activeStreetMap = downloaded;
+      queueOfflineSync();
       draw();
     } catch (err) {
       msg.textContent =
@@ -195,7 +236,8 @@ function setupArea() {
         err.message +
         (mapFor(owner) ? " · המפה הקודמת נשמרה" : "");
     } finally {
-      btn.disabled = del.disabled = false;
+      for (const node of [btn, del, city, lat, lon, size, travel])
+        node.disabled = false;
     }
   };
 }
@@ -342,10 +384,36 @@ function showNavigation(root, area) {
     parent.append(el);
     return el;
   }
-  tag("h2", "ניווט רגלי ללא רשת · " + area.name);
+  const canDrive = !!(area.roads && area.audio);
+  const title = tag("h2", "");
+  const mode = tag("select", "");
+  mode.setAttribute("aria-label", "אופן התנועה");
+  mode.style.cssText = "padding:12px;font:inherit;border-radius:12px";
+  if (canDrive) tag("option", "נהיגה ברכב", mode).value = "car";
+  tag("option", "הליכה", mode).value = "walk";
+  mode.hidden = !canDrive;
+  let car = canDrive,
+    driving,
+    progress = {},
+    announced = new Set(),
+    calculated = 0,
+    lastAttempt = 0,
+    lost = false;
+  const warning = tag("p", "");
+  warning.style.fontSize = "14px";
+  function describe() {
+    title.textContent =
+      (car ? "ניווט ברכב" : "ניווט רגלי") + " ללא רשת · " + area.name;
+    warning.textContent = car
+      ? "כבישים מיום " +
+        (area.roads.date || area.date) +
+        " · השאירו את הדף פתוח ואת המסך פעיל. המסלול משוער לרכב פרטי. אין עדכוני תנועה, חסימות או אימות מלא של אזורים מוגבלי כניסה. התמרורים קובעים. אין לתפעל תוך כדי נהיגה."
+      : "";
+  }
+  describe();
   tag(
     "p",
-    "בחרו נקודת מוצא ואז יעד במפה או ברשימה. גררו להזזה. המסלול משוער ומתחיל ומסתיים ברחוב הקרוב. ייתכן שחסרים מעברים, מגבלות גישה ומידע על חסימות. יש לפעול לפי השילוט בשטח. לא לנהיגה.",
+    "בחרו מוצא ויעד ברשימה או במפה. הניווט מתחיל ומסתיים בדרך הקרובה הזמינה. יש לציית לשילוט.",
   );
   const bar = tag("div", ""),
     msg = tag("p", "בחרו נקודת מוצא"),
@@ -360,7 +428,7 @@ function showNavigation(root, area) {
   const g = canvas.getContext("2d"),
     buttons = tag("div", ""),
     details = tag("details", "");
-  tag("summary", "שלבי ההליכה", details);
+  const summary = tag("summary", car ? "שלבי הנהיגה" : "שלבי ההליכה", details);
   const steps = tag("ol", "", details);
   tag(
     "small",
@@ -389,6 +457,178 @@ function showNavigation(root, area) {
     drag,
     lastFix = 0,
     closed = false;
+  const driveControls = tag("div", "", bar),
+    audioStatus = tag("small", "", driveControls),
+    checkStatus = tag("p", "", driveControls);
+  driveControls.hidden = !canDrive;
+  checkStatus.setAttribute("role", "status");
+  const speaker = canDrive ? tripAudio(area.audio, audioStatus) : null;
+  const voiceButton = button(
+    "הפעלת קול בעברית",
+    () => speaker.toggle(voiceButton),
+    driveControls,
+  );
+  const labels = {
+    right: "פנו ימינה",
+    left: "פנו שמאלה",
+    round: "היכנסו לכיכר",
+    exit: "צאו מהכיכר",
+  };
+  if (canDrive) {
+    const creditInfo = tag("details", "");
+    tag("summary", "מקורות המפה והקול", creditInfo);
+    tag(
+      "p",
+      "© OpenStreetMap contributors · ODbL 1.0 · OpenStreetMap France / Private.coffee. " +
+        area.audio.credit,
+      creditInfo,
+    ).style.overflowWrap = "anywhere";
+    const exportRoads = tag(
+      "a",
+      "הורדת נתוני הכבישים של האזור ברישיון ODbL",
+      creditInfo,
+    );
+    exportRoads.href = "#";
+    exportRoads.onclick = (e) => {
+      e.preventDefault();
+      const a = document.createElement("a");
+      a.download = "roads-ODbL.json";
+      a.href = URL.createObjectURL(
+        new Blob([JSON.stringify(area.roads)], { type: "application/json" }),
+      );
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    };
+  }
+  mode.onchange = () => {
+    car = mode.value === "car";
+    driveControls.hidden = !car;
+    describe();
+    clear();
+    checkStatus.textContent = "";
+    summary.textContent = car ? "שלבי הנהיגה" : "שלבי ההליכה";
+  };
+  function roadGraph() {
+    return (driving ??= drivingGraph(area.roads, m));
+  }
+  function showRoad(along = 0, live = false) {
+    const left = Math.max(0, route.meters - along);
+    const next = route.turns.findIndex((t) => t.at > along + 1);
+    const t = route.turns[next],
+      d = t ? Math.round(t.at - along) : left;
+    const minutes = Math.ceil(((left / route.meters) * route.seconds) / 60);
+    const suffix = t
+      ? "בעוד " + d + " מ׳ " + labels[t.kind] + (t.name ? " · " + t.name : "")
+      : "המשיכו עד סוף המסלול";
+    msg.textContent =
+      "מסלול נהיגה משוער · " +
+      Math.round(left) +
+      " מ׳ · " +
+      (minutes <= 1 ? "כדקה" : "כ־" + minutes + " דקות") +
+      " · " +
+      suffix +
+      (Math.max(...route.gaps) > 10
+        ? " · מרחק מהכביש בנקודת ההתחלה וביעד במטרים " +
+          route.gaps.map(Math.round).join(" / ")
+        : "") +
+      (calculated ? " · חישובים מחדש " + calculated : "");
+    steps.replaceChildren();
+    let last = along;
+    for (const step of route.turns)
+      if (step.at > along + 1) {
+        tag(
+          "li",
+          "בעוד " +
+            Math.round(step.at - last) +
+            " מ׳ " +
+            labels[step.kind] +
+            (step.name ? " · " + step.name : ""),
+          steps,
+        );
+        last = step.at;
+      }
+    tag(
+      "li",
+      "המשיכו " + Math.round(route.meters - last) + " מ׳ עד סוף המסלול",
+      steps,
+    );
+    if (!live) return;
+    const key = t
+      ? next + ":" + (d < 38 ? "now" : d > 145 ? "continue" : "soon")
+      : "straight";
+    let cue = t
+      ? d < 38
+        ? t.kind
+        : d <= 145 && (t.kind === "right" || t.kind === "left")
+          ? t.kind === "left"
+            ? "soonLeft"
+            : "soonRight"
+          : d > 145
+            ? "straight"
+            : null
+      : "straight";
+    if (cue && !announced.has(key)) {
+      speaker.play(cue);
+      announced.add(key);
+    }
+  }
+  function setCar(r) {
+    route = r;
+    progress = {};
+    announced.clear();
+    steps.replaceChildren();
+    showRoad();
+    draw();
+  }
+  function driveFix(p, accuracy, heading, now) {
+    center = p;
+    zoom = Math.max(4, zoom);
+    if (!end) {
+      start = p;
+      compute(true);
+      return;
+    }
+    if (!route || !lastFix) {
+      start = p;
+      lastFix = now;
+      if (lastAttempt && now - lastAttempt < 4500) {
+        draw();
+        return;
+      }
+      lastAttempt = now;
+      compute(true, heading);
+      if (!route) {
+        speaker.play("fail");
+        return;
+      }
+    }
+    lastFix = now;
+    progress = drivingProgress(route, p, m, progress, accuracy, now);
+    if (progress.since !== null) {
+      if (!progress.reroute) {
+        gpsMsg.textContent += " · בודקים סטייה מהדרך";
+        draw();
+        return;
+      }
+      if (watch !== null) speaker.play("change");
+      start = p;
+      calculated++;
+      lastAttempt = now;
+      compute(true, heading);
+      if (!route && watch !== null) speaker.play("fail");
+      else gpsMsg.textContent += " · חושב מסלול חדש";
+      return;
+    }
+    if (route.meters - progress.along <= 20 && progress.nearest < 22) {
+      halt();
+      speaker.play("arrive");
+      msg.textContent = "סוף המסלול · בדקו את המרחק שנותר ליעד";
+      draw();
+      return;
+    }
+    showRoad(progress.along, true);
+    draw();
+  }
   const scale = () => (800 * zoom) / width;
   function xy(p) {
     return [
@@ -506,7 +746,7 @@ function showNavigation(root, area) {
     }
     draw();
   }
-  function compute(auto = false) {
+  function compute(auto = false, carHeading = null) {
     route = null;
     steps.replaceChildren();
     if (!start || !end) {
@@ -515,6 +755,11 @@ function showNavigation(root, area) {
       return;
     }
     try {
+      if (car) {
+        setCar(roadGraph().route(start, end, carHeading, auto));
+        if (!auto) fit();
+        return;
+      }
       graph ??= walkingGraph(features, m);
       route = graph.route(start, end);
       const { path, meters, gaps } = route;
@@ -585,6 +830,11 @@ function showNavigation(root, area) {
     }
   }
   function pick(point) {
+    calculated = 0;
+    lastAttempt = 0;
+    lastFix = 0;
+    checkStatus.textContent = "";
+    speaker?.cancel();
     if (!start || end) {
       start = fix || point;
       end = fix ? point : null;
@@ -652,7 +902,13 @@ function showNavigation(root, area) {
     draw();
   });
   button("התאמה למסלול", fit);
+  let signalTimer;
   function halt() {
+    clearTimeout(signalTimer);
+    speaker?.cancel();
+    progress = {};
+    lost = false;
+    lastAttempt = 0;
     if (watch !== null) navigator.geolocation.clearWatch(watch);
     watch = null;
     fix = null;
@@ -661,13 +917,19 @@ function showNavigation(root, area) {
     lastFix = 0;
   }
   function clear() {
+    calculated = 0;
+    checkStatus.textContent = "";
     halt();
     start = end = route = null;
     compute();
     fit();
   }
   button("איפוס", clear);
-  button("בדיקת מסלול", () => {
+  const streetCheck = button("בדיקת מסלול הליכה", () => {
+    if (car) {
+      mode.value = "walk";
+      mode.onchange();
+    }
     clear();
     graph ??= walkingGraph(features, m);
     start = graph.longest[0];
@@ -675,6 +937,47 @@ function showNavigation(root, area) {
     compute();
     if (route) msg.textContent += " · בדיקה על רחוב במפה";
   });
+  if (canDrive) {
+    const test = button(
+      "בדיקת סטייה וחישוב מחדש",
+      async () => {
+        clear();
+        test.disabled = true;
+        checkStatus.textContent =
+          "בודקים מסלול, סטייה וקובצי קול ללא גישה למיקום…";
+        try {
+          const count = await speaker.check();
+          if (closed || !car || watch !== null) return;
+          const { a, b, p, r } = roadTest(roadGraph(), m);
+          start = a;
+          end = b;
+          setCar(r);
+          lastFix = 100;
+          driveFix(p, 6, null, 1000);
+          driveFix(p, 6, null, 3200);
+          if (!route || calculated !== 1)
+            throw Error("לא ניתן היה לחשב מסלול חלופי");
+          checkStatus.textContent =
+            "בדיקה עברה · סטייה מדומה במפת הכבישים · לפני " +
+            Math.round(r.meters) +
+            " מ׳ · אחרי " +
+            Math.round(route.meters) +
+            " מ׳ · " +
+            count +
+            " קובצי קול פוענחו במכשיר ללא השמעה";
+          gpsMsg.textContent = "";
+          lastFix = 0;
+          lastAttempt = 0;
+          fit();
+        } catch (err) {
+          checkStatus.textContent = "בדיקה לא הושלמה · " + err.message;
+        } finally {
+          test.disabled = false;
+        }
+      },
+      driveControls,
+    );
+  }
   const gps = button(
     "ניווט עם GPS",
     () => {
@@ -686,17 +989,50 @@ function showNavigation(root, area) {
         gpsMsg.textContent = "מיקום לא זמין. אפשר לבחור מוצא במפה.";
         return;
       }
+      lastFix = 0;
+      lastAttempt = 0;
+      calculated = 0;
+      checkStatus.textContent = "";
       gps.textContent = "עצירת GPS";
       gpsMsg.textContent = "ממתינים למיקום במכשיר…";
       watch = navigator.geolocation.watchPosition(
         ({ coords }) => {
           if (closed || watch === null) return;
+          clearTimeout(signalTimer);
           const { latitude, longitude, accuracy } = coords;
           const p = [
             ((longitude + 180) / 360) * 2 ** 26,
             (1 - Math.asinh(Math.tan((latitude * Math.PI) / 180)) / Math.PI) *
               2 ** 25,
           ];
+          if (car) {
+            const outside =
+              Math.max(Math.abs(p[0] - cx), Math.abs(p[1] - cy)) > width / 2;
+            if (outside || !Number.isFinite(accuracy) || accuracy > 35) {
+              if (!lost) speaker.play(outside ? "outside" : "weak");
+              lost = true;
+              fix = start = null;
+              lastFix = 0;
+              lastAttempt = 0;
+              compute(true);
+              msg.textContent = outside
+                ? "מחוץ לאזור שהורד. ההנחיות הופסקו."
+                : "דיוק המיקום נמוך. ההנחיות מושהות עד שיפור הקליטה.";
+              gpsMsg.textContent = "";
+              return;
+            }
+            lost = false;
+            fix = p;
+            gpsMsg.textContent =
+              "GPS פעיל · דיוק כ־" + Math.round(accuracy) + " מ׳";
+            driveFix(
+              p,
+              accuracy,
+              coords.speed > 2 ? coords.heading : null,
+              Date.now(),
+            );
+            return;
+          }
           if (
             Math.max(Math.abs(p[0] - cx), Math.abs(p[1] - cy)) > width / 2 ||
             accuracy > 100
@@ -727,12 +1063,32 @@ function showNavigation(root, area) {
             compute(true);
           } else draw();
         },
-        () => {
+        (err) => {
+          if (watch === null || closed) return;
+          if (err.code === 2 || err.code === 3) {
+            gpsMsg.textContent = "ממתינים לחזרת האות. אין הנחיות חדשות.";
+            clearTimeout(signalTimer);
+            signalTimer = setTimeout(() => {
+              if (closed || watch === null) return;
+              if (car && !lost) speaker.play("weak");
+              lost = true;
+              fix = start = null;
+              lastFix = 0;
+              lastAttempt = 0;
+              compute(true);
+              msg.textContent = "הניווט מושהה עד חזרת האות";
+            }, 4500);
+            return;
+          }
           halt();
           gpsMsg.textContent = "אין גישה למיקום. אפשר לבחור נקודות ידנית.";
           draw();
         },
-        { enableHighAccuracy: true, timeout: 25000, maximumAge: 5000 },
+        {
+          enableHighAccuracy: true,
+          timeout: 25000,
+          maximumAge: car ? 0 : 5000,
+        },
       );
     },
     bar,
@@ -740,9 +1096,16 @@ function showNavigation(root, area) {
   draw();
   const leave = () => {
     closed = true;
+    speaker?.close();
     halt();
     window.removeEventListener("pagehide", leave);
   };
   window.addEventListener("pagehide", leave);
+  leave.driving = () =>
+    car &&
+    watch !== null &&
+    !lost &&
+    lastFix > 0 &&
+    Date.now() - lastFix < 20000;
   return leave;
 }

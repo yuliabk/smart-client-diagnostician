@@ -277,6 +277,16 @@ function formatCaseGroups(x) {
     ],
   ];
 }
+async function selectedMap(x) {
+  if (typeof mapFor !== "function") return null;
+  if (activeStreetMap?.owner === x) return mapFor(x);
+  try {
+    const cached = await offlineVaultDB("cases", "get", x.id);
+    if (cached?.officeId && cached.officeId === remote?.office?.id)
+      return cached.streets || null;
+  } catch {}
+  return null;
+}
 async function buildCaseSnapshot(x) {
   let mapImg = "";
   try {
@@ -292,7 +302,8 @@ async function buildCaseSnapshot(x) {
     versions: structuredClone(x.versions || []),
     styles: structuredClone(x.styles || []),
     questions: structuredClone(x.questions || []),
-    streets: typeof mapFor === "function" ? mapFor(x) : null,
+    officeId: remote?.office?.id,
+    streets: await selectedMap(x),
     map: mapImg,
     groups: formatCaseGroups(x),
   };
@@ -568,7 +579,25 @@ function packReader() {
           tag(node, "p", new TextDecoder().decode(data).slice(0, 120000));
       };
     }
-    if (isEncrypted) timer = setTimeout(lock, 15 * 60 * 1000);
+    if (isEncrypted)
+      timer = setTimeout(
+        () => {
+          if (!stopNav?.driving?.()) return lock();
+          const map = root.querySelector(":scope > div");
+          if (!map) return lock();
+          root.replaceChildren(map);
+          for (const link of links) URL.revokeObjectURL(link);
+          links = [];
+          tag(root, "button", "נעילה וסיום הניווט").onclick = lock;
+          tag(root, "p", "המסמכים ננעלו. המפה נשארת פתוחה בזמן הנהיגה.");
+          function check() {
+            if (!stopNav?.driving?.()) lock();
+            else timer = setTimeout(check, 15000);
+          }
+          check();
+        },
+        15 * 60 * 1000,
+      );
   }
   const embedded = el("sealed").textContent.trim();
   function choose(pack) {
@@ -644,6 +673,7 @@ function packReader() {
       renderPack(parsed, parsed.id, false);
     } else {
       active = parsed;
+      el("encryptedBlock").open = true;
       if (el("syncedBlock")) el("syncedBlock").hidden = true;
     }
   } else {
@@ -675,12 +705,24 @@ function packReader() {
 }
 function readerHTML(pack) {
   return (
-    '<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; frame-src blob:; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'"><title>BRICHKA AI | תיק נסיעה ללא אינטרנט</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:860px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em;margin:.2em 0 .6em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0;border-radius:12px}iframe{height:72vh}#syncedCases div,#choices div{margin:8px 0}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיקי נסיעה ללא אינטרנט</h1><div id="syncedBlock"><h2>תיקים מסונכרנים במכשיר (פתיחה מיידית ללא סיסמה)</h2><div id="syncedCases"></div></div><details id="encryptedBlock"><summary>עותקים מוצפנים בסיסמה</summary><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק מוצפן</button></form></details><p id="msg" role="status"></p><small>מסלולים, הזמנות, מפות ומסמכים זמינים גם במצב טיסה. עותקים מוצפנים ננעלים אוטומטית אחרי 15 דקות.</small></section><main id="reader"></main><script id="sealed" type="application/json">' +
-    (pack ? JSON.stringify(pack) : "") +
+    '<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; frame-src blob:; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'"><title>BRICHKA AI | תיק נסיעה ללא אינטרנט</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:860px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em;margin:.2em 0 .6em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0;border-radius:12px}iframe{height:72vh}#syncedCases div,#choices div{margin:8px 0}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיקי נסיעה ללא אינטרנט</h1><div id="syncedBlock"><h2>תיקים מסונכרנים במכשיר (פתיחה מיידית ללא סיסמה)</h2><div id="syncedCases"></div></div><details id="encryptedBlock"><summary>עותקים מוצפנים בסיסמה</summary><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק מוצפן</button></form></details><p id="msg" role="status"></p><small>מסלולים, הזמנות, מפות ומסמכים זמינים גם במצב טיסה. המסמכים המוצפנים ננעלים אחרי 15 דקות. בזמן נהיגה עם GPS המפה בלבד תישאר פתוחה.</small></section><main id="reader"></main><script id="sealed" type="application/json">' +
+    (pack ? JSON.stringify(pack).replace(/</g, "\\u003c") : "") +
     "</script><script>const tripDecode=" +
     tripDecode.toString() +
     ";\n" +
-    [walkingGraph, showNavigation, paintTrack, packKey, packDB, packReader]
+    [
+      roadLocation,
+      drivingGraph,
+      drivingProgress,
+      tripAudio,
+      roadTest,
+      walkingGraph,
+      showNavigation,
+      paintTrack,
+      packKey,
+      packDB,
+      packReader,
+    ]
       .map((f) => f.toString())
       .join("\n") +
     "\npackReader();</script></html>"
@@ -700,7 +742,8 @@ async function makePack(modeOrLocal) {
   try {
     if (actionMode === "sync") {
       if (info)
-        info.textContent = "מסנכרנים תיק, מסלולים, הזמנות, מפות ומסמכים למכשיר…";
+        info.textContent =
+          "מסנכרנים תיק, מסלולים, הזמנות, מפות ומסמכים למכשיר…";
       const count = await syncCaseOffline(x);
       if (info)
         info.textContent = `התיק סונכרן בהצלחה ללא אינטרנט (${count} קבצים מוכנים במכשיר).`;
@@ -724,7 +767,7 @@ async function makePack(modeOrLocal) {
       id: Date.now(),
       open: !isEncrypted,
       title: caption(x),
-      streets: typeof mapFor === "function" ? mapFor(x) : null,
+      streets: await selectedMap(x),
       map: await routePicture(x).catch(() => ""),
       groups: formatCaseGroups(x),
       files: [],
