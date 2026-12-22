@@ -536,7 +536,7 @@ async function runDirectClerkJob(job) {
             s.checkIn !== body.dateFrom ||
             s.checkOut !== body.dateTo
           )
-            throw Error("NEEDS_POPUP");
+            throw Error("NEEDS_CITY");
           const label = [
             "Innstant",
             s.destination.name,
@@ -609,7 +609,7 @@ async function runDirectClerkJob(job) {
         })(),
       );
     } else if (wantsHotels) {
-      throw Error("NEEDS_POPUP");
+      tasks.push(Promise.reject(Error("NEEDS_CITY")));
     }
     if (other.length) {
       tasks.push(
@@ -632,6 +632,10 @@ async function runDirectClerkJob(job) {
             requestedModules: other,
             specialRequests: String(d.notes || "").slice(0, 600),
             internalResearch: true,
+            // Results are saved in the Trip of this case, not in a separate one.
+            ...(job.trip && other.length === 1
+              ? { continuationTripId: job.trip, continuationService: other[0] }
+              : {}),
             consent: true,
           },
           job.id,
@@ -639,12 +643,9 @@ async function runDirectClerkJob(job) {
       );
     }
     const outcomes = await Promise.allSettled(tasks);
-    if (
-      outcomes.some(
-        (o) => o.status === "rejected" && o.reason?.message === "NEEDS_POPUP",
-      )
-    )
-      throw Error("NEEDS_POPUP");
+    // The hotel search needs an exact city. Results of the other searches are kept either way.
+    if (outcomes.every((o) => o.reason?.message === "NEEDS_CITY"))
+      throw Error("NEEDS_CITY");
     const results = outcomes.map((o, i) =>
       o.status === "fulfilled"
         ? o.value
@@ -652,7 +653,9 @@ async function runDirectClerkJob(job) {
             text:
               (wantsHotels && i === 0 ? "Innstant" : "מערכת הנסיעות") +
               " · " +
-              (o.reason?.message || "החיפוש נכשל"),
+              (o.reason?.message === "NEEDS_CITY"
+                ? "צריך לבחור עיר מדויקת. לחצו על חיפוש מלונות."
+                : o.reason?.message || "החיפוש נכשל"),
             status: "error",
             ref: "",
           },
@@ -665,7 +668,20 @@ async function runDirectClerkJob(job) {
         : results[0].status,
     };
   }
-  throw Error("NEEDS_POPUP");
+  throw Error("הפעולה אינה נתמכת.");
+}
+// The case gets its Trip before the search, and the link waits until the results are saved.
+async function runLinkedJob(job, x) {
+  if (job.kind !== "search") return runDirectClerkJob(job);
+  save();
+  job.trip = await ensureTrip(x).catch(() => null);
+  linkHold.add(x.id);
+  try {
+    return await runDirectClerkJob(job);
+  } finally {
+    linkHold.delete(x.id);
+    if (linkOf(x)) syncLink(x);
+  }
 }
 function openJobPopup(job) {
   const win = window.open(
@@ -713,15 +729,16 @@ function submitJob(kind, sub) {
   }
   if (clerkFrame() && ["brief", "assistant", "search"].includes(kind)) {
     showToast("שולח אוטומטית ל־Travel Agent Bot…");
-    return runDirectClerkJob(job)
+    return runLinkedJob(job, c)
       .then((out) => {
         keepAnswer(job, out);
         return flushCloud();
       })
       .catch((err) => {
-        if (err?.message === "NEEDS_POPUP") return openJobPopup(job);
-        showToast(err.message + " — פותח חלון Travel Agent Bot להשלמה");
-        return openJobPopup(job);
+        if (err?.message === "NEEDS_CITY" && c.id === job.target)
+          return openInBot("hotels");
+        // No second window: opening one could run and charge the same search again.
+        showToast(err?.message === "NEEDS_CITY" ? "צריך לבחור עיר מדויקת לחיפוש מלונות." : err.message);
       });
   }
   openJobPopup(job);
