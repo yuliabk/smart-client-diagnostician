@@ -101,6 +101,8 @@ async function flushCloud() {
     if (!dirtyCloud())
       setSync("נשמר במשרד · " + new Date().toLocaleTimeString("he-IL"));
     else queueCloud();
+    linkSaved();
+    queueAuto();
   } catch (err) {
     if (err.message.includes("בחלון אחר")) blocked = true;
     setSync("לא נשמר · " + err.message);
@@ -178,6 +180,8 @@ async function openRemote() {
   document.body.classList.remove("locked");
   $("authGate").replaceChildren();
   go(initialTool());
+  linkOpened().catch((err) => showToast(err.message));
+  queueAuto(20000);
 }
 const plans = ["Academy", "Basic", "Pro", "Agency", "Enterprise"];
 const presets = {

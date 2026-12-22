@@ -188,6 +188,7 @@ function offlinePanel() {
     "</p></div>" +
     nav("docs", "מסמכים והזמנות", "plain") +
     "</section>" +
+    autoPanel() +
     box(
       "הכנת עותק לקריאה בלבד",
       "<p>העותק כולל את המסלול היומי, סיכום הנסיעה, אנשי הקשר, ההזמנות, השוברים, תוצאות חיפוש ואת הקבצים הפעילים בתיק. אין צורך בחיבור או בכניסה לחשבון לפתיחת קובץ שהורד.</p><p>בחרו סיסמה ייחודית ושמרו אותה בנפרד. אי אפשר לאפס אותה בעותק. הורידו שוב אחרי כל שינוי. אל תשמרו במכשיר משותף.</p>" +
@@ -212,6 +213,7 @@ function offlinePanel() {
   );
 }
 function mountOffline() {
+  paintAuto();
   const p = $("worldMap");
   if (!p) return;
   routePicture(c)
@@ -395,6 +397,103 @@ function readerHTML(pack) {
     "\npackReader();</script></html>"
   );
 }
+async function packContent(x, documents, note = () => {}) {
+  const d = x.data;
+  const format = (k) =>
+    (x.lists[k] || [])
+      .map((r) =>
+        Object.entries(r)
+          .filter(([i, v]) => v)
+          .map(
+            ([i, v]) =>
+              fields[k][+i + 1].split("|")[0].replace(/[@#]/g, "") + " · " + v,
+          )
+          .join(" | "),
+      )
+      .join("\n");
+  const payload = {
+    title: caption(x),
+    map: await routePicture(x),
+    groups: [
+      ["מועדי נסיעה", [tripStart(x), tripEnd(x)].filter(Boolean).join(" - ")],
+      ["מסלול", d.route],
+      ["תכנון יומי", format("days")],
+      [
+        "הזמנות ושוברים",
+        [x.v.icsRef, d.vouchers, format("reservations")]
+          .filter(Boolean)
+          .join("\n"),
+      ],
+      ["אנשי קשר", d.contacts],
+      [
+        "חיפושים קודמים · נדרש אימות מול הספק",
+        (d.liveResults || [])
+          .filter((r) => r.kind === "search")
+          .map((r) => r.when + "\n" + r.text)
+          .join("\n\n"),
+      ],
+    ],
+    files: [],
+  };
+  const active = documents.filter((f) => tripMeta(x, f.id).status !== "ארכיון");
+  for (const [i, f] of active.entries()) {
+    note("קובץ " + (i + 1) + " מתוך " + active.length + " · " + f.name);
+    const m = tripMeta(x, f.id),
+      ext = tripExt(f.name);
+    payload.files.push({
+      name: f.name,
+      ext,
+      type: tripMime[ext],
+      info: [m.kind, m.phase, m.ref, m.status, m.due, m.note]
+        .filter(Boolean)
+        .join(" · "),
+      content: tripBytes(await readFileBytes(x, f)),
+    });
+  }
+  return payload;
+}
+async function sealPack(payload, key, salt) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const encrypted = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    new TextEncoder().encode(JSON.stringify(payload)),
+  );
+  return {
+    id: Date.now(),
+    salt: tripBytes(salt),
+    iv: tripBytes(iv),
+    data: tripBytes(new Uint8Array(encrypted)),
+  };
+}
+async function ensureReader() {
+  const sw = clerkFrame()
+    ? parent.navigator.serviceWorker
+    : navigator.serviceWorker;
+  if (!sw) throw Error("שמירה בדפדפן אינה זמינה. הורידו קובץ מוצפן.");
+  const registration = await sw.register(
+    new URL(clerkFrame() ? "offline-sw.js" : "sw.js", document.baseURI).href,
+  );
+  const worker = registration.installing || registration.waiting;
+  if (worker && worker.state !== "activated")
+    await new Promise((ok, bad) => {
+      const t = setTimeout(
+        () => bad(Error("ההתקנה לא הושלמה. נסו שוב")),
+        16000,
+      );
+      worker.addEventListener("statechange", () => {
+        if (worker.state === "activated") {
+          clearTimeout(t);
+          ok();
+        } else if (worker.state === "redundant") {
+          clearTimeout(t);
+          bad(Error("הדפדפן לא התקין את הדף"));
+        }
+      });
+    });
+  if (!(await caches.match(new URL("offline.html", document.baseURI).href)))
+    throw Error("דף העותקים לא נשמר. הורידו קובץ מוצפן.");
+}
 async function makePack(local) {
   const x = c,
     pw = $("lock1").value,
@@ -410,107 +509,16 @@ async function makePack(local) {
     save();
     await flushCloud();
     if (x !== c) throw Error("התיק השתנה");
-    const documents = (await tripFiles(x)).filter(
-      (f) => tripMeta(x, f.id).status !== "ארכיון",
+    const payload = await packContent(
+      x,
+      await tripFiles(x),
+      (text) => (info.textContent = text),
     );
-    const d = x.data;
-    const format = (k) =>
-      (x.lists[k] || [])
-        .map((r) =>
-          Object.entries(r)
-            .filter(([i, v]) => v)
-            .map(
-              ([i, v]) =>
-                fields[k][+i + 1].split("|")[0].replace(/[@#]/g, "") +
-                " · " +
-                v,
-            )
-            .join(" | "),
-        )
-        .join("\n");
-    const payload = {
-      title: caption(x),
-      map: await routePicture(x),
-      groups: [
-        ["מועדי נסיעה", [tripStart(x), tripEnd(x)].filter(Boolean).join(" - ")],
-        ["מסלול", d.route],
-        ["תכנון יומי", format("days")],
-        [
-          "הזמנות ושוברים",
-          [x.v.icsRef, d.vouchers, format("reservations")]
-            .filter(Boolean)
-            .join("\n"),
-        ],
-        ["אנשי קשר", d.contacts],
-        [
-          "חיפושים קודמים · נדרש אימות מול הספק",
-          (d.liveResults || [])
-            .filter((r) => r.kind === "search")
-            .map((r) => r.when + "\n" + r.text)
-            .join("\n\n"),
-        ],
-      ],
-      files: [],
-    };
-    for (const [i, f] of documents.entries()) {
-      if (x !== c) throw Error("התיק השתנה");
-      info.textContent =
-        "קובץ " + (i + 1) + " מתוך " + documents.length + " · " + f.name;
-      const m = tripMeta(x, f.id),
-        ext = tripExt(f.name);
-      payload.files.push({
-        name: f.name,
-        ext,
-        type: tripMime[ext],
-        info: [m.kind, m.phase, m.ref, m.status, m.due, m.note]
-          .filter(Boolean)
-          .join(" · "),
-        content: tripBytes(await readFileBytes(x, f)),
-      });
-    }
     const salt = crypto.getRandomValues(new Uint8Array(16)),
-      iv = crypto.getRandomValues(new Uint8Array(12)),
-      key = await packKey(pw, salt);
-    const encrypted = await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv },
-      key,
-      new TextEncoder().encode(JSON.stringify(payload)),
-    );
-    const pack = {
-      id: Date.now(),
-      salt: tripBytes(salt),
-      iv: tripBytes(iv),
-      data: tripBytes(new Uint8Array(encrypted)),
-    };
+      pack = await sealPack(payload, await packKey(pw, salt), salt);
     if (c !== x || !info.isConnected) throw Error("המסך הוחלף");
     if (local) {
-      const sw = clerkFrame()
-        ? parent.navigator.serviceWorker
-        : navigator.serviceWorker;
-      if (!sw) throw Error("שמירה בדפדפן אינה זמינה. הורידו קובץ מוצפן.");
-      const registration = await sw.register(
-        new URL(clerkFrame() ? "offline-sw.js" : "sw.js", document.baseURI)
-          .href,
-      );
-      const worker = registration.installing || registration.waiting;
-      if (worker && worker.state !== "activated")
-        await new Promise((ok, bad) => {
-          const t = setTimeout(
-            () => bad(Error("ההתקנה לא הושלמה. נסו שוב")),
-            16000,
-          );
-          worker.addEventListener("statechange", () => {
-            if (worker.state === "activated") {
-              clearTimeout(t);
-              ok();
-            } else if (worker.state === "redundant") {
-              clearTimeout(t);
-              bad(Error("הדפדפן לא התקין את הדף"));
-            }
-          });
-        });
-      if (!(await caches.match(new URL("offline.html", document.baseURI).href)))
-        throw Error("דף העותקים לא נשמר. הורידו קובץ מוצפן.");
+      await ensureReader();
       await packDB("put", pack);
       info.textContent =
         "העותק נשמר בדפדפן. פתחו את דף העותקים ושמרו אותו בסימניות.";
@@ -522,7 +530,7 @@ async function makePack(local) {
       );
       info.textContent =
         "הוכן עותק מוצפן עם " +
-        documents.length +
+        payload.files.length +
         " קבצים. פתחו אותו מההורדות לפני היציאה.";
     }
     $("lock1").value = $("lock2").value = "";

@@ -996,3 +996,13 @@ input[type="date"] {
 .docCard summary {
   line-height: 2;
 }
+select.choice {
+  width: 100%;
+  margin-block: 4px;
+}
+.choice + input[hidden] {
+  display: none;
+}
+.sheet select.choice {
+  min-width: 135px;
+}

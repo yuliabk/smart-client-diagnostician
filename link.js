@@ -1,0 +1,390 @@
+"use strict";
+// Two-way link between the open case and a saved Trip in Travel Agent Bot.
+// The server compares three versions: last agreed, this case, and the Trip.
+const linkFields = {
+  destination: "יעד",
+  origin: "עיר יציאה",
+  from: "שדה יציאה",
+  to: "שדה נחיתה",
+  start: "יציאה",
+  end: "חזרה",
+  adults: "מבוגרים",
+  ages: "גילאי ילדים",
+  currency: "מטבע",
+  name: "שם הלקוח",
+  phone: "טלפון",
+  email: "דוא״ל",
+};
+const linkErrors = {
+  trip_unavailable: "הטיול שייך לסוכן אחר או שאינו זמין.",
+  trip_archived: "הטיול בארכיון. החזירו אותו לפעיל כדי לסנכרן.",
+  trip_busy: "הטיול התעדכן עכשיו. ננסה שוב בעוד רגע.",
+  invalid_dates: "תאריך החזרה מוקדם מתאריך היציאה.",
+  missing_facts: "חסרים שם לקוח, יעד, יציאה או חזרה.",
+  link_disabled: "החיבור לטיולים מושהה כרגע.",
+};
+const linkNotes = new Map(),
+  linkSent = new Map();
+let linkBusy = false,
+  linkTimer,
+  linkAsked = "";
+const linkable = () => clerkFrame() && mode === "cloud" && ready && !blocked;
+const linkOf = (x) => x.data.link || null;
+async function linkCall(body) {
+  const r = await fetch("/api/agent/travel-hub/link", {
+    method: "POST",
+    credentials: "same-origin",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json", "X-Brichka-Hub": "1" },
+    body: JSON.stringify(body),
+  });
+  const out = await r.json().catch(() => null);
+  if (!r.ok || !out)
+    throw Error(linkErrors[out?.error] || "החיבור לטיול לא זמין כרגע.");
+  return out;
+}
+function linkFacts(x) {
+  const d = x.data,
+    v = x.v,
+    party = String(v.fComposition || v.bfComposition || "").trim(),
+    simple = party.match(/^(?:זוג|יחיד|([1-9]) מבוגרים)$/);
+  return Object.fromEntries(
+    Object.entries({
+      destination: d.liveDest || v.fDestination || v.bfDestination,
+      origin: d.liveOrigin,
+      from: d.liveFrom,
+      to: d.liveTo,
+      start: tripStart(x),
+      end: tripEnd(x),
+      adults:
+        d.liveAdults ||
+        (simple ? simple[1] || (party === "זוג" ? "2" : "1") : ""),
+      ages: d.liveKids,
+      currency: d.liveCurrency,
+      name: v.clientName || v.bfName,
+      phone: v.clientPhone || v.bfPhone,
+      email: d.customerEmail,
+    })
+      .map(([k, val]) => [k, String(val ?? "").trim()])
+      .filter(([, val]) => val),
+  );
+}
+const linkDates = (a, z) =>
+  [a, z]
+    .filter(Boolean)
+    .map((t) => t.split("-").reverse().join("/"))
+    .join(" - ") +
+  (a && z && z > a
+    ? " · " + (Date.parse(z) - Date.parse(a)) / 86400000 + " לילות"
+    : "");
+// Puts agreed values into a case. Returns true only when something really changed.
+function applyLinkFacts(x, facts) {
+  const before = linkFacts(x),
+    d = x.data,
+    v = x.v,
+    old = linkDates(before.start, before.end);
+  let changed = false;
+  const both = (val, prev, ...keys) => {
+    for (const k of keys) if (!v[k] || v[k] === prev) v[k] = val;
+  };
+  for (const [k, val] of Object.entries(facts)) {
+    if (!val || val === before[k]) continue;
+    changed = true;
+    if (k === "destination") {
+      d.liveDest = val;
+      both(val, before[k], "fDestination", "bfDestination", "a7Dest", "icsDest");
+    } else if (k === "start") d.liveStart = v.icsDepart = val;
+    else if (k === "end") d.liveEnd = v.icsReturn = val;
+    else if (k === "name")
+      both(val, before[k], "clientName", "bfName", "q3Client", "icsClient");
+    else if (k === "phone") both(val, before[k], "clientPhone", "bfPhone");
+    else if (k === "email") {
+      if (!d.recipient || d.recipient === before[k]) d.recipient = val;
+      d.customerEmail = val;
+    } else
+      d[
+        {
+          origin: "liveOrigin",
+          from: "liveFrom",
+          to: "liveTo",
+          adults: "liveAdults",
+          ages: "liveKids",
+          currency: "liveCurrency",
+        }[k]
+      ] = val;
+  }
+  if (facts.start !== before.start || facts.end !== before.end)
+    both(linkDates(tripStart(x), tripEnd(x)), old, "bfDates", "fDates", "a7Dates");
+  return changed;
+}
+const typing = () =>
+  /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") ||
+  $("pop").open;
+async function syncLink(x, { create = false, choice, trip } = {}) {
+  if (!linkable() || linkBusy || (!linkOf(x) && !create && !trip)) return;
+  linkBusy = true;
+  const office = remote.office.id;
+  try {
+    const link = trip ? { trip, base: {} } : linkOf(x) || { trip: x.id, base: {} };
+    const facts = linkFacts(x);
+    const out = await linkCall({
+      op: "sync",
+      tripId: link.trip,
+      caseId: x.id,
+      base: link.base,
+      facts,
+      create: create && !linkOf(x) && !trip,
+      choice,
+    });
+    if (remote?.office.id !== office || !db.cases.includes(x)) return;
+    linkSent.set(x.id, JSON.stringify(facts));
+    const newer = JSON.stringify(linkFacts(x)) !== JSON.stringify(facts);
+    linkNotes.set(x.id, { conflicts: out.conflicts, search: out.needsSearch,
+      text: out.clientSaved ? "" : "כרטיס הלקוח לא עודכן. ייתכן שהטלפון או המייל שמורים אצל לקוח אחר." });
+    // Someone kept typing while the answer was on its way. The next round handles it.
+    if (newer || (x === c && typing() && !choice && !trip && Object.keys(out.facts).some((k) => out.facts[k] !== facts[k]))) {
+      if (!linkOf(x)) {
+        x.data.link = { trip: link.trip, base: {} };
+        save();
+      }
+      return queueLink(newer ? 2000 : 15000);
+    }
+    const changed = applyLinkFacts(x, out.facts);
+    const next = { trip: link.trip, base: out.base };
+    const linked = JSON.stringify(linkOf(x)) !== JSON.stringify(next);
+    x.data.link = next;
+    if (changed || linked) {
+      x.updated = Date.now();
+      linkSent.set(x.id, JSON.stringify(linkFacts(x)));
+      if (x === c && changed) {
+        hydrate();
+        go(current, false);
+      } else save();
+    }
+    if (x === c && out.conflicts.length) {
+      const sign = x.id + JSON.stringify(out.conflicts);
+      if (sign !== linkAsked && !typing()) {
+        linkAsked = sign;
+        askLink(x);
+      }
+    }
+  } catch (err) {
+    linkNotes.set(x.id, { conflicts: [], error: err.message });
+    if (choice || trip) throw err;
+  } finally {
+    linkBusy = false;
+    paintLink();
+  }
+}
+function queueLink(ms = 1500) {
+  clearTimeout(linkTimer);
+  linkTimer = setTimeout(() => {
+    const x = c;
+    if (!linkable() || document.visibilityState !== "visible") return;
+    const f = linkFacts(x);
+    // A new Trip is opened only after this user edited the case and the basics are filled.
+    const create =
+      !linkOf(x) &&
+      !x.data.linkOff &&
+      linkSent.has(x.id) &&
+      linkSent.get(x.id) !== JSON.stringify(f) &&
+      Boolean(f.name && f.destination && f.start && f.end && f.end >= f.start);
+    if (!linkOf(x) && !create) return;
+    syncLink(x, { create });
+  }, ms);
+}
+// Called after each confirmed save to the office.
+function linkSaved() {
+  if (!linkable() || !c) return;
+  if (linkSent.get(c.id) !== JSON.stringify(linkFacts(c))) queueLink();
+}
+async function linkOpened() {
+  if (!clerkFrame()) return;
+  for (const x of db.cases) linkSent.set(x.id, JSON.stringify(linkFacts(x)));
+  const trip = new URLSearchParams(parent.location.search).get("trip");
+  if (trip && /^[0-9a-f-]{36}$/i.test(trip)) {
+    let x = db.cases.find((t) => linkOf(t)?.trip === trip || t.id === trip);
+    const fresh = !x;
+    if (fresh) x = { ...empty(), id: trip };
+    if (fresh) db.cases.unshift(x);
+    changeCase(x, "docs");
+    try {
+      await syncLink(x, linkOf(x) ? {} : { trip });
+      if (fresh) await flushCloud();
+    } catch (err) {
+      if (fresh) {
+        db.cases = db.cases.filter((t) => t !== x);
+        if (!db.cases.length) db.cases = [empty()];
+        changeCase(db.cases[0], "home");
+      }
+      showToast(err.message);
+    }
+    return;
+  }
+  const list = db.cases
+    .filter(linkOf)
+    .sort((a, z) => z.updated - a.updated)
+    .slice(0, 20);
+  for (const x of list) await syncLink(x);
+}
+function linkBody() {
+  if (!clerkFrame())
+    return "<p>החיבור לטיולים פועל בכניסה דרך Travel Agent Bot.</p>";
+  const link = linkOf(c),
+    note = linkNotes.get(c.id) || {};
+  if (!link)
+    return (
+      "<p>" +
+      (c.data.linkOff
+        ? "החיבור כבוי בתיק הזה."
+        : "ממלאים שם לקוח, יעד, יציאה וחזרה. הטיול נפתח לבד ב־Travel Agent Bot.") +
+      "</p>" +
+      (note.error ? '<p class="warn">' + e(note.error) + "</p>" : "") +
+      row(
+        b("פתיחת טיול עכשיו", "link:create", "main"),
+        b("חיבור לטיול קיים", "link:list"),
+      )
+    );
+  return (
+    '<p><span class="tag">' +
+    (note.conflicts?.length
+      ? "צריך להחליט"
+      : note.error
+        ? "לא מסונכרן"
+        : "מחובר · שינוי כאן מתעדכן שם, ולהפך") +
+    "</span></p>" +
+    (note.error || note.text
+      ? '<p class="warn">' + e(note.error || note.text) + "</p>"
+      : "") +
+    (note.search
+      ? "<p>הפרטים השתנו אחרי החיפוש. צריך חיפוש חדש בטיול. המחירים הישנים שייכים לפרטים הישנים.</p>"
+      : "") +
+    row(
+      ext(
+        botSite + "/dashboard/trips/" + encodeURIComponent(link.trip),
+        "פתיחת הטיול",
+      ),
+      ...(note.conflicts?.length ? [b("בחירה מה לשמור", "link:ask", "main")] : []),
+      b("סנכרון עכשיו", "link:now"),
+      b("ניתוק", "link:off"),
+    )
+  );
+}
+function linkPanel(k) {
+  return ["home", "cases", "search", "docs", "integrations", "diagnostician"].includes(k)
+    ? box("הטיול ב־Travel Agent Bot", '<div class="stack" id="linkBody">' + linkBody() + "</div>")
+    : "";
+}
+function paintLink() {
+  if ($("linkBody")) $("linkBody").innerHTML = linkBody();
+}
+function askLink(x) {
+  const list = linkNotes.get(x.id)?.conflicts || [];
+  if (!list.length) return;
+  modal(
+    "הפרטים שונים בשתי המערכות",
+    "<p>" + e(caption(x)) + ". בחרו מה לשמור בכל שורה.</p>" +
+      list
+        .map(
+          (f) =>
+            "<label>" +
+            e(linkFields[f.field]) +
+            '<select data-link-choice="' +
+            f.field +
+            '"><option value="">לא החלטתי</option><option value="hub">' +
+            e(f.hub) +
+            ' · TRAVEL HUB</option><option value="bot">' +
+            e(f.bot) +
+            " · Travel Agent Bot</option></select></label>",
+        )
+        .join("") +
+      b("שמירת הבחירה", "link:save", "main"),
+  );
+}
+async function linkAction(k, i) {
+  const x = c;
+  if (k === "ask") return askLink(x);
+  if (k === "save") {
+    const choice = {};
+    for (const el of document.querySelectorAll("[data-link-choice]"))
+      if (el.value) choice[el.dataset.linkChoice] = el.value;
+    if (!Object.keys(choice).length) throw Error("בחרו לפחות שורה אחת");
+    closePop();
+    await syncLink(x, { choice });
+    return showToast("הבחירה נשמרה בשתי המערכות");
+  }
+  if (k === "create") {
+    const f = linkFacts(x);
+    if (!f.name || !f.destination || !f.start || !f.end)
+      throw Error(linkErrors.missing_facts);
+    delete x.data.linkOff;
+    await syncLink(x, { create: true });
+    const err = linkNotes.get(x.id)?.error;
+    if (err) throw Error(err);
+    return showToast("הטיול נפתח ומחובר לתיק");
+  }
+  if (k === "now") {
+    await syncLink(x);
+    const err = linkNotes.get(x.id)?.error;
+    return showToast(err || "שתי המערכות מסונכרנות");
+  }
+  if (k === "off") {
+    if (!confirm("לנתק את התיק מהטיול? שום דבר לא יימחק.")) return;
+    delete x.data.link;
+    x.data.linkOff = true;
+    linkNotes.delete(x.id);
+    x.updated = Date.now();
+    save();
+    return paintLink();
+  }
+  if (k === "list") {
+    const { trips } = await linkCall({ op: "list" });
+    const used = new Set(db.cases.map((t) => linkOf(t)?.trip).filter(Boolean));
+    return modal(
+      "חיבור לטיול קיים",
+      trips
+        .filter((t) => !used.has(t.id))
+        .map((t) =>
+          line([t.title, t.start].filter(Boolean).join(" · "), b("חיבור", "link:to:" + t.id)),
+        )
+        .join("") || "<p>אין טיולים פנויים לחיבור.</p>",
+    );
+  }
+  if (k === "to") {
+    closePop();
+    delete x.data.linkOff;
+    await syncLink(x, { trip: i });
+    return showToast("התיק חובר לטיול");
+  }
+}
+// Files that were attached to the Trip in the bot appear beside the case files.
+async function renderTripDocs(x) {
+  const host = $("tripDocs"),
+    link = linkOf(x);
+  if (!host || !link || !clerkFrame()) return;
+  try {
+    const { documents } = await linkCall({ op: "documents", tripId: link.trip });
+    if (host !== $("tripDocs") || c !== x) return;
+    host.innerHTML = documents
+      .map((f) =>
+        line(
+          [f.title, f.reference, f.shared ? "משותף עם הנוסע" : ""].filter(Boolean).join(" · "),
+          ext(
+            botSite + "/api/trips/" + encodeURIComponent(link.trip) + "/documents/" + encodeURIComponent(f.id) + "/download",
+            "פתיחה",
+          ),
+        ),
+      )
+      .join("");
+  } catch (err) {
+    host.textContent = err.message;
+  }
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && c && linkable() && linkOf(c))
+    syncLink(c);
+});
+setInterval(() => {
+  if (document.visibilityState === "visible" && c && linkable() && linkOf(c) && !typing())
+    syncLink(c);
+}, 60000);

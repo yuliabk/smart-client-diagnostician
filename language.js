@@ -1,4 +1,15 @@
-const translationRows = `סביבת עבודה|Workspace|Рабочее место
+const translationRows = `הטיול ב־Travel Agent Bot|Trip in Travel Agent Bot|Поездка в Travel Agent Bot
+פתיחת טיול עכשיו|Open a trip now|Создать поездку
+חיבור לטיול קיים|Link an existing trip|Связать с поездкой
+פתיחת הטיול|Open trip|Открыть поездку
+סנכרון עכשיו|Sync now|Синхронизировать
+בחירה מה לשמור|Choose what to keep|Выбрать, что сохранить
+ניתוק|Unlink|Отвязать
+שמירה אוטומטית במכשיר הזה|Automatic copies on this device|Автокопии на этом устройстве
+הפעלה|Turn on|Включить
+עדכון עכשיו|Update now|Обновить
+כיבוי ומחיקה מהמכשיר|Turn off and delete|Выключить и удалить
+סביבת עבודה|Workspace|Рабочее место
 תכנון ומכירה|Planning and sales|Планирование и продажи
 ניהול המשרד|Office|Офис
 תקשורת ושיווק|Marketing|Маркетинг

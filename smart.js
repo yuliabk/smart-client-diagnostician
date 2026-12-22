@@ -185,6 +185,18 @@ function syncTripDates(key, value) {
   buildIcsPaymentMsg();
   save();
 }
+const closedCells = new Set([
+  "guests:1",
+  "guests:2",
+  "tasks:0",
+  "tasks:2",
+  "receipts:3",
+  "issues:0",
+  "offers:2",
+  "offers:3",
+  "posts:1",
+  "days:2",
+]);
 function smartFields() {
   dateWidgets();
   drawDates();
@@ -206,8 +218,13 @@ function smartFields() {
     months: ["bfDates", "fDates", "a7Dates"],
     terms: ["q3Validity", "d_terms"],
   };
+  const closed = ["party", "flex", "terms"],
+    many = ["style", "special"];
   for (const [kind, ids] of Object.entries(opts))
-    for (const id of ids) suggest($(id), samples[kind]);
+    for (const id of ids)
+      if (closed.includes(kind)) choiceFor($(id), samples[kind]);
+      else if (many.includes(kind)) choiceFor($(id), samples[kind], true);
+      else suggest($(id), samples[kind]);
   const deadlines = [
     "אישור הזמנה",
     "שליחת שוברים",
@@ -264,7 +281,22 @@ function smartFields() {
       ]),
     ),
   }))
-    suggest($(id), options);
+    if (
+      [
+        "d_occasion",
+        "d_eventTitle",
+        "d_subject",
+        "d_chance",
+        "d_liveAdults",
+        "q3Pax",
+        "bfBudget",
+        "fBudget",
+        "a7Budget",
+      ].includes(id)
+    )
+      choiceFor($(id), options);
+    else if (id === "d_liveKids") choiceFor($(id), options, "repeat");
+    else suggest($(id), options);
   const tableChoices = {
     "guests:2": [
       "יחיד",
@@ -338,7 +370,9 @@ function smartFields() {
     ],
   };
   for (let el of document.querySelectorAll("input[data-list]"))
-    suggest(el, tableChoices[el.dataset.list + ":" + el.dataset.key]);
+    if (closedCells.has(el.dataset.list + ":" + el.dataset.key))
+      choiceFor(el, tableChoices[el.dataset.list + ":" + el.dataset.key]);
+    else suggest(el, tableChoices[el.dataset.list + ":" + el.dataset.key]);
   for (let el of document.querySelectorAll(
     '#clientPhone,#bfPhone,[data-list="vendors"][data-key="3"]',
   )) {
@@ -439,6 +473,7 @@ document.addEventListener("change", (ev) => {
     if (end) end.min = el.value;
   }
   if (el.closest("#desk")) save();
+  paintChoices();
 });
 function fillNewRow(k, x) {
   if (k === "tasks") x[2] = state.agentName || "";

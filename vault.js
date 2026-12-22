@@ -311,7 +311,7 @@ function vaultPanel() {
             statuses.map((s) => "<option>" + s + "</option>").join("") +
             "</select>",
         ) +
-        '<small>סוג המסמך והפרטים שחולצו הם הצעות לבדיקה. מסמך סרוק או מוצפן דורש בדיקה ידנית.</small><div class="stack" id="docRows">טוענים מסמכים…</div>',
+        '<small>סוג המסמך והפרטים שחולצו הם הצעות לבדיקה. מסמך סרוק או מוצפן דורש בדיקה ידנית.</small><div class="stack" id="docRows">טוענים מסמכים…</div><div class="stack" id="tripDocs"></div>',
     ) +
     tableFor("reservations") +
     row(nav("app7"), nav("ics"), nav("offline"))
@@ -343,6 +343,7 @@ function mountVault() {
   for (const key of ["docPhase", "docSearch", "docStatus"])
     $(key).oninput = filterFiles;
   renderFiles(c);
+  renderTripDocs(c);
 }
 function filterFiles() {
   const nodes = document.querySelectorAll("#docRows details");
@@ -490,6 +491,19 @@ async function renderFiles(x) {
       }
     };
     filterFiles();
+    // Files added from the Trip page have no details yet. Read them once, a few at a time.
+    const unread = files.filter((f) => !x.data.fileNotes?.[f.id]).slice(0, 5);
+    if (unread.length && !uploading) {
+      for (const f of unread) {
+        const text = await fileText(tripExt(f.name), await readFileBytes(x, f)).catch(() => "");
+        if (c !== x || host !== $("docRows")) return;
+        if (!x.data.fileNotes?.[f.id])
+          (x.data.fileNotes ??= {})[f.id] = scanFile(f.name, text, x);
+      }
+      x.updated = Date.now();
+      save();
+      if (!typing()) await renderFiles(x);
+    }
   } catch (err) {
     host.textContent = err.message;
   }
