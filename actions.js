@@ -177,8 +177,6 @@ async function action(act) {
       return fileAction(k, i);
     case "link":
       return linkAction(k, i);
-    case "auto":
-      return autoAction(k);
     case "pack":
       return makePack(k);
     case "go":

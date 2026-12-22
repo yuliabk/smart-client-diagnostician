@@ -717,10 +717,8 @@ async function makePack(modeOrLocal) {
     save();
     if (mode === "cloud") await flushCloud();
     if (x !== c) throw Error("התיק השתנה");
-    const payload = await packContent(
-      x,
-      await tripFiles(x),
-      (text) => (info.textContent = text),
+    const documents = (await tripFiles(x)).filter(
+      (f) => tripMeta(x, f.id).status !== "ארכיון",
     );
     const payload = {
       id: Date.now(),

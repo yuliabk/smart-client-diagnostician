@@ -460,18 +460,6 @@ function syncTripDates(key, value) {
   buildIcsPaymentMsg();
   save();
 }
-const closedCells = new Set([
-  "guests:1",
-  "guests:2",
-  "tasks:0",
-  "tasks:2",
-  "receipts:3",
-  "issues:0",
-  "offers:2",
-  "offers:3",
-  "posts:1",
-  "days:2",
-]);
 function smartFields() {
   dateWidgets();
   drawDates();
@@ -876,7 +864,6 @@ document.addEventListener("change", (ev) => {
     if (end) end.min = el.value;
   }
   if (el.closest("#desk")) save();
-  paintChoices();
 });
 function fillNewRow(k, x) {
   if (k === "tasks") x[2] = state.agentName || "";

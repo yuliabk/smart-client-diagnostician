@@ -103,6 +103,7 @@ async function flushCloud() {
       if (typeof syncAllCasesOffline === "function")
         syncAllCasesOffline().catch(() => {});
     } else queueCloud();
+    linkSaved();
   } catch (err) {
     if (err.message.includes("בחלון אחר")) blocked = true;
     setSync("לא נשמר · " + err.message);
@@ -180,6 +181,7 @@ async function openRemote() {
   document.body.classList.remove("locked");
   $("authGate").replaceChildren();
   go(initialTool());
+  linkOpened().catch((err) => showToast(err.message));
   if (typeof syncAllCasesOffline === "function")
     syncAllCasesOffline().catch(() => {});
   if (db.config.gateway && typeof gatewayCall === "function") {
