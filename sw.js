@@ -1,4 +1,4 @@
-const id = "brichka-shell-v5.1.0",
+const id = "brichka-shell-v5.2.0",
   files = [
     "./",
     "./index.html",
@@ -18,8 +18,14 @@ const id = "brichka-shell-v5.1.0",
     "./places.js",
     "./smart.js",
     "./offline.html",
+    "./offline-sw.js",
     "./language.js",
     "./manifest.webmanifest",
+    "./assets/geo.json",
+    "./assets/pdf.min.mjs",
+    "./assets/pdf.worker.min.mjs",
+    "./assets/zip.mjs",
+    "./assets/streets.mjs",
   ];
 const root = self.registration.scope;
 self.addEventListener("install", (ev) =>

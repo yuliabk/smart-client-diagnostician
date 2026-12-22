@@ -27,6 +27,17 @@ function paintTrack(canvas, ext, bytes) {
       paths.push([
         [Number(t.getAttribute("lon")), Number(t.getAttribute("lat"))],
       ]);
+  } else if (ext === "kml") {
+    const doc = new DOMParser().parseFromString(txt, "application/xml");
+    for (const coord of doc.querySelectorAll("coordinates")) {
+      const pts = coord.textContent
+        .trim()
+        .split(/\s+/)
+        .map((pair) => pair.split(",").map(Number))
+        .filter(([lon, lat]) => Number.isFinite(lon) && Number.isFinite(lat))
+        .map(([lon, lat]) => [lon, lat]);
+      if (pts.length) paths.push(pts);
+    }
   } else walk(JSON.parse(txt));
   let l = 180,
     r = -180,
@@ -181,31 +192,198 @@ async function routePicture(x) {
   );
   return cv.toDataURL("image/png");
 }
+function offlineVaultDB(storeName, op, arg) {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open("brichka-offline-vault-v1", 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains("cases"))
+        db.createObjectStore("cases", { keyPath: "id" });
+      if (!db.objectStoreNames.contains("files"))
+        db.createObjectStore("files", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("meta"))
+        db.createObjectStore("meta", { keyPath: "id" });
+    };
+    r.onerror = () => reject(r.error);
+    r.onsuccess = () => {
+      const db = r.result;
+      const mode =
+        op === "get" || op === "getAll" || op === "getAllKeys"
+          ? "readonly"
+          : "readwrite";
+      const t = db.transaction(storeName, mode);
+      const store = t.objectStore(storeName);
+      const req = store[op](arg);
+      t.oncomplete = () => {
+        db.close();
+        resolve(req.result);
+      };
+      t.onabort = () => reject(t.error);
+    };
+  });
+}
+async function offlineVaultCases() {
+  const all = (await offlineVaultDB("cases", "getAll")) || [];
+  return all.sort((a, b) => (b.updated || 0) - (a.updated || 0));
+}
+async function offlineVaultFiles(caseId) {
+  const all = (await offlineVaultDB("files", "getAll")) || [];
+  return all.filter((f) => !caseId || f.caseId === caseId);
+}
+async function offlineVaultGetFile(caseId, fileId) {
+  return offlineVaultDB("files", "get", `${caseId}:${fileId}`);
+}
+async function offlineVaultPutFile(entry) {
+  return offlineVaultDB("files", "put", entry);
+}
+function formatCaseGroups(x) {
+  const d = x.data || {};
+  const fmtList = (k) =>
+    (x.lists?.[k] || [])
+      .map((r) =>
+        Object.entries(r)
+          .filter(
+            ([i]) =>
+              /^\d+$/.test(i) &&
+              (typeof fields === "undefined" || fields[k]?.[+i + 1]),
+          )
+          .filter(([, val]) => val)
+          .map(
+            ([idx, val]) =>
+              (typeof fields !== "undefined" && fields[k]?.[+idx + 1]
+                ? fields[k][+idx + 1].split("|")[0].replace(/[@#]/g, "") + " · "
+                : "") + val,
+          )
+          .join(" | "),
+      )
+      .join("\n");
+  return [
+    ["מועדי נסיעה", [tripStart(x), tripEnd(x)].filter(Boolean).join(" - ")],
+    ["יעד ומסלול", d.route],
+    ["תכנון יומי", fmtList("days")],
+    [
+      "הזמנות ושוברים",
+      [x.v?.icsRef, d.vouchers, fmtList("reservations")]
+        .filter(Boolean)
+        .join("\n"),
+    ],
+    ["אנשי קשר", d.contacts],
+    [
+      "חיפושים קודמים · נדרש אימות מול הספק",
+      (d.liveResults || [])
+        .filter((r) => r.kind === "search")
+        .map((r) => r.when + "\n" + r.text)
+        .join("\n\n"),
+    ],
+  ];
+}
+async function buildCaseSnapshot(x) {
+  let mapImg = "";
+  try {
+    mapImg = await routePicture(x);
+  } catch {}
+  return {
+    id: x.id,
+    title: caption(x),
+    updated: x.updated || Date.now(),
+    v: structuredClone(x.v || {}),
+    data: structuredClone(x.data || {}),
+    lists: structuredClone(x.lists || {}),
+    versions: structuredClone(x.versions || []),
+    styles: structuredClone(x.styles || []),
+    questions: structuredClone(x.questions || []),
+    streets: typeof mapFor === "function" ? mapFor(x) : null,
+    map: mapImg,
+    groups: formatCaseGroups(x),
+  };
+}
+let offlineSyncTimer;
+function queueOfflineSync() {
+  if (typeof indexedDB === "undefined") return;
+  clearTimeout(offlineSyncTimer);
+  offlineSyncTimer = setTimeout(() => {
+    if (c)
+      buildCaseSnapshot(c)
+        .then((snap) => offlineVaultDB("cases", "put", snap))
+        .catch(() => {});
+  }, 1200);
+}
+async function syncAllCasesOffline() {
+  if (typeof indexedDB === "undefined" || typeof db === "undefined") return;
+  for (const x of db.cases || []) {
+    try {
+      const snap = await buildCaseSnapshot(x);
+      await offlineVaultDB("cases", "put", snap);
+    } catch {}
+  }
+  await offlineVaultDB("meta", "put", {
+    id: "sync",
+    office: remote?.office?.title || "",
+    at: Date.now(),
+  }).catch(() => {});
+}
+async function syncCaseOffline(x) {
+  const snap = await buildCaseSnapshot(x);
+  await offlineVaultDB("cases", "put", snap);
+  let fileCount = 0;
+  if (mode === "cloud" && navigator.onLine) {
+    const files = (await tripFiles(x)).filter(
+      (f) => tripMeta(x, f.id).status !== "ארכיון",
+    );
+    for (const f of files) {
+      await readFileBytes(x, f);
+      fileCount++;
+    }
+  } else {
+    fileCount = (await offlineVaultFiles(x.id)).length;
+  }
+  try {
+    const sw = clerkFrame()
+      ? parent.navigator.serviceWorker
+      : navigator.serviceWorker;
+    if (sw) {
+      await sw.register(
+        new URL(clerkFrame() ? "offline-sw.js" : "sw.js", document.baseURI)
+          .href,
+      );
+    }
+  } catch {}
+  return fileCount;
+}
 function offlinePanel() {
   return (
     '<section class="vaultIntro"><div><small>BRICHKA AI · OFFLINE</small><h2>הנסיעה שלי ללא אינטרנט</h2><p>' +
     e(caption(c)) +
-    "</p></div>" +
+    '</p></div><div class="row">' +
+    b("סנכרון מלא למכשיר", "pack:sync", "plain") +
     nav("docs", "מסמכים והזמנות", "plain") +
-    "</section>" +
-    streetPanel() +
+    "</div></section>" +
+    (typeof streetPanel === "function" ? streetPanel() : "") +
     box(
-      "הכנת עותק לקריאה בלבד",
-      "<p>העותק כולל את המסלול היומי, סיכום הנסיעה, אנשי הקשר, ההזמנות, השוברים, תוצאות חיפוש ואת הקבצים הפעילים בתיק. אין צורך בחיבור או בכניסה לחשבון לפתיחת קובץ שהורד.</p><p>בחרו סיסמה ייחודית ושמרו אותה בנפרד. אי אפשר לאפס אותה בעותק. הורידו שוב אחרי כל שינוי. אל תשמרו במכשיר משותף.</p>" +
+      "גישה אוטומטית ללא אינטרנט (מסלולים, הזמנות, מפות ומסמכים)",
+      "<p>כל התיקים והמסמכים הפעילים מסונכרנים אוטומטית לזיכרון המכשיר (IndexedDB) ונפתחים מיידית ללא סיסמה וללא חיבור אינטרנט בקורא האופליין.</p>" +
+        row(
+          b("סנכרון התיק ומסמכיו עכשיו", "pack:sync", "main"),
+          b("הורדת תיק אופליין מוכן ללקוח (.html)", "pack:client"),
+          '<a class="btn" target="_blank" rel="noopener" href="./offline.html">פתיחת קורא אופליין במכשיר ↗</a>',
+        ) +
+        '<p role="status" id="packStatus"></p>',
+    ) +
+    box(
+      "הכנת עותק מוצפן בסיסמה (אופציונלי לשיתוף מאובטח)",
+      "<p>ניתן גם לייצא או לשמור עותק מוצפן בסיסמה (AES-GCM, 12 תווים לפחות).</p>" +
         pair(
           '<label>סיסמה לעותק · 12 תווים לפחות<input id="lock1" type="password" minlength="12" autocomplete="new-password"></label>',
           '<label>אימות סיסמה<input id="lock2" type="password" autocomplete="new-password"></label>',
         ) +
         row(
-          b("הורדת תיק מוצפן", "pack:create", "main"),
-          b("שמירה בדפדפן הזה", "pack:local"),
-          '<a class="btn" target="_blank" rel="noopener" href="./offline.html">פתיחת עותקים במכשיר</a>',
-        ) +
-        '<p class="sub">לקובץ שהורד פתחו את קובץ ה־HTML בדפדפן. לעותק בדפדפן שמרו את דף העותקים בסימניות לפני היציאה. מחיקת נתוני האתר מוחקת עותקים בדפדפן. קבצים שחולצו מהעותק נשמרים במכשיר ללא סיסמת התיק.</p><p role="status" id="packStatus"></p>',
+          b("הורדת תיק מוצפן", "pack:create"),
+          b("שמירה מוצפנת בדפדפן", "pack:local"),
+        ),
     ) +
     box(
       "מפות לדרך",
-      '<p>מפת התמצאות לפי שדות התעופה בתיק. לצפייה ברחובות ללא רשת, הוסיפו מראש מפה כתמונה או PDF. ניתן להציג גם תוואי GPX או GeoJSON.</p><div id="worldMap"></div>' +
+      '<p>מפת התמצאות לפי שדות התעופה בתיק. לצפייה ברחובות ללא רשת, הוסיפו מראש מפה כתמונה או PDF. ניתן להציג גם תוואי GPX, GeoJSON או KML.</p><div id="worldMap"></div>' +
         row(nav("search", "בחירת שדות תעופה"), nav("docs", "העלאת מפה")),
     ) +
     tableFor("days") +
@@ -213,7 +391,7 @@ function offlinePanel() {
   );
 }
 function mountOffline() {
-  setupArea();
+  if (typeof setupArea === "function") setupArea();
   const p = $("worldMap");
   if (!p) return;
   routePicture(c)
@@ -222,7 +400,16 @@ function mountOffline() {
         ? '<img class="mapImage" alt="מפת התמצאות" src="' + img + '">'
         : "הוסיפו קודי שדה תעופה בחיפוש או צרפו קובץ מפה.";
     })
-    .catch((err) => (p.textContent = err.message));
+    .catch(async () => {
+      try {
+        const snap = await offlineVaultDB("cases", "get", c.id);
+        p.innerHTML = snap?.map
+          ? '<img class="mapImage" alt="מפת התמצאות" src="' + snap.map + '">'
+          : "מפה תופיע לאחר סנכרון מקוון או העלאת קובץ מפה.";
+      } catch {
+        p.textContent = "לא ניתן לטעון מפה כרגע.";
+      }
+    });
 }
 async function packKey(password, salt) {
   const base = await crypto.subtle.importKey(
@@ -280,18 +467,157 @@ function packReader() {
     clearTimeout(timer);
     el("reader").replaceChildren();
     el("auth").hidden = false;
-    el("password").value = "";
+    if (el("password")) el("password").value = "";
     el("msg").textContent = "";
     for (const link of links) URL.revokeObjectURL(link);
     links = [];
   }
+  function openVaultDB(storeName, op, arg) {
+    return new Promise((resolve, reject) => {
+      const r = indexedDB.open("brichka-offline-vault-v1", 1);
+      r.onupgradeneeded = () => {
+        const db = r.result;
+        if (!db.objectStoreNames.contains("cases"))
+          db.createObjectStore("cases", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("files"))
+          db.createObjectStore("files", { keyPath: "key" });
+        if (!db.objectStoreNames.contains("meta"))
+          db.createObjectStore("meta", { keyPath: "id" });
+      };
+      r.onerror = () => reject(r.error);
+      r.onsuccess = () => {
+        const db = r.result;
+        const mode = op === "get" || op === "getAll" ? "readonly" : "readwrite";
+        const t = db.transaction(storeName, mode);
+        const req = t.objectStore(storeName)[op](arg);
+        t.oncomplete = () => {
+          db.close();
+          resolve(req.result);
+        };
+        t.onabort = () => reject(t.error);
+      };
+    });
+  }
+  function renderPack(pack, timestamp, isEncrypted) {
+    lock();
+    el("auth").hidden = true;
+    const root = el("reader");
+    tag(root, "button", isEncrypted ? "נעילה" : "חזרה לרשימת התיקים").onclick =
+      lock;
+    tag(root, "h1", pack.title || "תיק נסיעה");
+    tag(
+      root,
+      "small",
+      (timestamp
+        ? "מעודכן ל־" + new Date(timestamp).toLocaleString("he-IL") + " · "
+        : "") + "קריאה מלאה ללא אינטרנט",
+    );
+    if (pack.streets && typeof showNavigation === "function")
+      stopNav = showNavigation(tag(root, "div", ""), pack.streets);
+    for (const [name, body] of pack.groups || []) {
+      if (!body) continue;
+      tag(root, "h2", name);
+      tag(root, "p", body);
+    }
+    if (pack.map) {
+      tag(root, "h2", "מפת התמצאות בין שדות תעופה");
+      tag(root, "img", "").src = pack.map;
+    }
+    const files = pack.files || [];
+    tag(root, "h2", "מסמכים ומפות · " + files.length);
+    if (!files.length) {
+      tag(
+        root,
+        "p",
+        "אין מסמכים שמורים בתיק זה. היכנסו לתיק במצב מקוון וסנכרנו מסמכים.",
+      );
+    }
+    for (const f of files) {
+      const node = tag(root, "details", "");
+      tag(node, "summary", f.name);
+      if (f.info) tag(node, "p", f.info);
+      node.ontoggle = () => {
+        if (!node.open || node.dataset.built) return;
+        node.dataset.built = "1";
+        const data = f.blob
+          ? f.blob instanceof Uint8Array
+            ? f.blob
+            : new Uint8Array(f.blob)
+          : tripDecode(f.content);
+        const type = f.type || "application/octet-stream";
+        const url = URL.createObjectURL(new Blob([data], { type }));
+        links.push(url);
+        const a = tag(node, "a", "שמירת הקובץ במכשיר");
+        a.download = f.name;
+        a.href = url;
+        if (type.startsWith("image/")) tag(node, "img", "").src = url;
+        else if (type === "application/pdf") {
+          const frame = tag(node, "iframe", "");
+          frame.src = url;
+          frame.title = f.name;
+        } else if (["gpx", "geojson", "kml"].includes(f.ext)) {
+          const cv = tag(node, "canvas", "");
+          cv.width = 1100;
+          cv.height = 750;
+          try {
+            paintTrack(cv, f.ext, data);
+          } catch {
+            tag(node, "p", "אין תוואי קריא. פתחו את הקובץ במכשיר.");
+          }
+        } else if (type.startsWith("text/"))
+          tag(node, "p", new TextDecoder().decode(data).slice(0, 120000));
+      };
+    }
+    if (isEncrypted) timer = setTimeout(lock, 15 * 60 * 1000);
+  }
   const embedded = el("sealed").textContent.trim();
   function choose(pack) {
     active = pack;
-    el("msg").textContent = "העותק מוכן לפתיחה";
-    el("password").focus();
+    el("msg").textContent = "העותק המוצפן מוכן לפתיחה";
+    el("password")?.focus();
   }
-  async function list() {
+  async function listSynced() {
+    const host = el("syncedCases");
+    if (!host) return;
+    host.replaceChildren();
+    try {
+      const cases = ((await openVaultDB("cases", "getAll")) || []).sort(
+        (a, b) => (b.updated || 0) - (a.updated || 0),
+      );
+      if (!cases.length) {
+        tag(
+          host,
+          "p",
+          "טרם סונכרנו תיקים אוטומטיים בדפדפן זה. פתחו את TRAVEL HUB במצב מקוון כדי לסנכרן.",
+        );
+        return;
+      }
+      const allFiles = (await openVaultDB("files", "getAll")) || [];
+      for (const sc of cases) {
+        const scFiles = allFiles.filter((f) => f.caseId === sc.id);
+        const div = tag(host, "div", "");
+        tag(
+          div,
+          "button",
+          `${sc.title || "תיק נסיעה"} · ${scFiles.length} קבצים · פתיחה מיידית`,
+        ).onclick = () =>
+          renderPack(
+            {
+              title: sc.title,
+              streets: sc.streets,
+              map: sc.map,
+              groups: sc.groups,
+              files: scFiles,
+            },
+            sc.updated,
+            false,
+          );
+      }
+    } catch {
+      tag(host, "p", "אין גישה לזיכרון המקומי בדפדפן זה.");
+    }
+  }
+  async function listEncrypted() {
     const parent = el("choices");
     parent.replaceChildren();
     for (const id of (await packDB("getAllKeys")).reverse()) {
@@ -303,20 +629,33 @@ function packReader() {
           await packDB("delete", id);
           active = null;
           lock();
-          list();
+          listEncrypted();
         }
       };
     }
     if (!parent.childElementCount)
-      tag(parent, "p", "טרם נשמרו עותקים בדפדפן זה.");
+      tag(parent, "p", "טרם נשמרו עותקים מוצפנים בדפדפן זה.");
   }
-  if (embedded) active = JSON.parse(embedded);
-  else
-    list().catch(() => (el("msg").textContent = "אין גישה לאחסון בדפדפן זה."));
+  if (embedded) {
+    const parsed = JSON.parse(embedded);
+    if (parsed.open === true) {
+      if (el("syncedBlock")) el("syncedBlock").hidden = true;
+      if (el("encryptedBlock")) el("encryptedBlock").hidden = true;
+      renderPack(parsed, parsed.id, false);
+    } else {
+      active = parsed;
+      if (el("syncedBlock")) el("syncedBlock").hidden = true;
+    }
+  } else {
+    listSynced();
+    listEncrypted().catch(
+      () => (el("msg").textContent = "אין גישה לאחסון בדפדפן זה."),
+    );
+  }
   el("unlock").onsubmit = async (ev) => {
     ev.preventDefault();
     if (!active) {
-      el("msg").textContent = "בחרו עותק לפתיחה";
+      el("msg").textContent = "בחרו עותק מוצפן לפתיחה";
       return;
     }
     try {
@@ -327,62 +666,7 @@ function packReader() {
         tripDecode(active.data),
       );
       const pack = JSON.parse(new TextDecoder().decode(bytes));
-      lock();
-      el("auth").hidden = true;
-      const root = el("reader");
-      tag(root, "button", "נעילה").onclick = lock;
-      tag(root, "h1", pack.title);
-      tag(
-        root,
-        "small",
-        "עותק מיום " +
-          new Date(active.id).toLocaleString("he-IL") +
-          " · לקריאה בלבד",
-      );
-      if (pack.streets)
-        stopNav = showNavigation(tag(root, "div", ""), pack.streets);
-      for (const [name, body] of pack.groups) {
-        if (!body) continue;
-        tag(root, "h2", name);
-        tag(root, "p", body);
-      }
-      if (pack.map) {
-        tag(root, "h2", "מפת התמצאות בין שדות תעופה");
-        tag(root, "img", "").src = pack.map;
-      }
-      tag(root, "h2", "מסמכים ומפות · " + pack.files.length);
-      for (const f of pack.files) {
-        const node = tag(root, "details", "");
-        tag(node, "summary", f.name);
-        tag(node, "p", f.info);
-        node.ontoggle = () => {
-          if (!node.open || node.dataset.built) return;
-          node.dataset.built = "1";
-          const data = tripDecode(f.content),
-            url = URL.createObjectURL(new Blob([data], { type: f.type }));
-          links.push(url);
-          const a = tag(node, "a", "שמירת הקובץ במכשיר");
-          a.download = f.name;
-          a.href = url;
-          if (f.type.startsWith("image/")) tag(node, "img", "").src = url;
-          else if (f.type === "application/pdf") {
-            const frame = tag(node, "iframe", "");
-            frame.src = url;
-            frame.title = f.name;
-          } else if (["gpx", "geojson"].includes(f.ext)) {
-            const cv = tag(node, "canvas", "");
-            cv.width = 1100;
-            cv.height = 750;
-            try {
-              paintTrack(cv, f.ext, data);
-            } catch {
-              tag(node, "p", "אין תוואי קריא. פתחו את הקובץ במכשיר.");
-            }
-          } else if (f.type.startsWith("text/"))
-            tag(node, "p", new TextDecoder().decode(data).slice(0, 120000));
-        };
-      }
-      timer = setTimeout(lock, 15 * 60 * 1000);
+      renderPack(pack, active.id, true);
     } catch {
       el("msg").textContent = "סיסמה שגויה או עותק פגום";
     }
@@ -391,7 +675,7 @@ function packReader() {
 }
 function readerHTML(pack) {
   return (
-    '<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; frame-src blob:; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'"><title>BRICHKA AI | תיק נסיעה</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:840px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0}iframe{height:72vh}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיק נסיעה ללא אינטרנט</h1><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק</button></form><p id="msg" role="status"></p><small>התיק ננעל אחרי 15 דקות. קבצים שיורדו מהתיק אינם מוגנים בסיסמה זו.</small></section><main id="reader"></main><script id="sealed" type="application/json">' +
+    '<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; frame-src blob:; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; form-action \'none\'"><title>BRICHKA AI | תיק נסיעה ללא אינטרנט</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:860px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em;margin:.2em 0 .6em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0;border-radius:12px}iframe{height:72vh}#syncedCases div,#choices div{margin:8px 0}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיקי נסיעה ללא אינטרנט</h1><div id="syncedBlock"><h2>תיקים מסונכרנים במכשיר (פתיחה מיידית ללא סיסמה)</h2><div id="syncedCases"></div></div><details id="encryptedBlock"><summary>עותקים מוצפנים בסיסמה</summary><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק מוצפן</button></form></details><p id="msg" role="status"></p><small>מסלולים, הזמנות, מפות ומסמכים זמינים גם במצב טיסה. עותקים מוצפנים ננעלים אוטומטית אחרי 15 דקות.</small></section><main id="reader"></main><script id="sealed" type="application/json">' +
     (pack ? JSON.stringify(pack) : "") +
     "</script><script>const tripDecode=" +
     tripDecode.toString() +
@@ -402,73 +686,58 @@ function readerHTML(pack) {
     "\npackReader();</script></html>"
   );
 }
-async function makePack(local) {
+async function makePack(modeOrLocal) {
   const x = c,
-    pw = $("lock1").value,
-    info = $("packStatus");
-  if (pw.length < 12 || pw !== $("lock2").value) {
-    info.textContent = "נדרשות שתי סיסמאות זהות של 12 תווים לפחות";
-    return;
-  }
+    info = $("packStatus") || $("vaultStatus");
+  const actionMode =
+    modeOrLocal === true
+      ? "local"
+      : modeOrLocal === false
+        ? "create"
+        : modeOrLocal || "create";
   if (uploading) return;
   uploading = true;
   try {
-    info.textContent = "מאמתים שמירה וטוענים מסמכים…";
+    if (actionMode === "sync") {
+      if (info)
+        info.textContent = "מסנכרנים תיק, מסלולים, הזמנות, מפות ומסמכים למכשיר…";
+      const count = await syncCaseOffline(x);
+      if (info)
+        info.textContent = `התיק סונכרן בהצלחה ללא אינטרנט (${count} קבצים מוכנים במכשיר).`;
+      if (current === "docs") renderFiles(x);
+      return;
+    }
+    const isEncrypted = actionMode === "create" || actionMode === "local";
+    const pw = $("lock1")?.value || "";
+    if (isEncrypted && (pw.length < 12 || pw !== $("lock2")?.value)) {
+      if (info) info.textContent = "נדרשות שתי סיסמאות זהות של 12 תווים לפחות";
+      return;
+    }
+    if (info) info.textContent = "מאמתים שמירה וטוענים מסמכים…";
     save();
-    await flushCloud();
+    if (mode === "cloud") await flushCloud();
     if (x !== c) throw Error("התיק השתנה");
     const documents = (await tripFiles(x)).filter(
       (f) => tripMeta(x, f.id).status !== "ארכיון",
     );
-    const d = x.data;
-    const format = (k) =>
-      (x.lists[k] || [])
-        .map((r) =>
-          Object.entries(r)
-            .filter(([i]) => /^\d+$/.test(i) && fields[k][+i + 1])
-            .filter(([i, v]) => v)
-            .map(
-              ([i, v]) =>
-                fields[k][+i + 1].split("|")[0].replace(/[@#]/g, "") +
-                " · " +
-                v,
-            )
-            .join(" | "),
-        )
-        .join("\n");
     const payload = {
+      id: Date.now(),
+      open: !isEncrypted,
       title: caption(x),
-      streets: mapFor(x),
-      map: await routePicture(x),
-      groups: [
-        ["מועדי נסיעה", [tripStart(x), tripEnd(x)].filter(Boolean).join(" - ")],
-        ["מסלול", d.route],
-        ["תכנון יומי", format("days")],
-        [
-          "הזמנות ושוברים",
-          [x.v.icsRef, d.vouchers, format("reservations")]
-            .filter(Boolean)
-            .join("\n"),
-        ],
-        ["אנשי קשר", d.contacts],
-        [
-          "חיפושים קודמים · נדרש אימות מול הספק",
-          (d.liveResults || [])
-            .filter((r) => r.kind === "search")
-            .map((r) => r.when + "\n" + r.text)
-            .join("\n\n"),
-        ],
-      ],
+      streets: typeof mapFor === "function" ? mapFor(x) : null,
+      map: await routePicture(x).catch(() => ""),
+      groups: formatCaseGroups(x),
       files: [],
     };
     for (const [i, f] of documents.entries()) {
       if (x !== c) throw Error("התיק השתנה");
-      info.textContent =
-        "קובץ " + (i + 1) + " מתוך " + documents.length + " · " + f.name;
+      if (info)
+        info.textContent =
+          "קובץ " + (i + 1) + " מתוך " + documents.length + " · " + f.name;
       const m = tripMeta(x, f.id),
         ext = tripExt(f.name);
       payload.files.push({
-        name: f.name,
+        name: m.origName || f.origName || f.name,
         ext,
         type: tripMime[ext],
         info: [m.kind, m.phase, m.ref, m.status, m.due, m.note]
@@ -476,6 +745,16 @@ async function makePack(local) {
           .join(" · "),
         content: tripBytes(await readFileBytes(x, f)),
       });
+    }
+    if (actionMode === "client") {
+      download(
+        "BRICHKA-Offline-" + today() + ".html",
+        readerHTML(payload),
+        "text/html;charset=utf-8",
+      );
+      if (info)
+        info.textContent = `הוכן תיק אופליין מוכן ללקוח עם ${documents.length} קבצים ללא צורך בסיסמה.`;
+      return;
     }
     const salt = crypto.getRandomValues(new Uint8Array(16)),
       iv = crypto.getRandomValues(new Uint8Array(12)),
@@ -491,8 +770,8 @@ async function makePack(local) {
       iv: tripBytes(iv),
       data: tripBytes(new Uint8Array(encrypted)),
     };
-    if (c !== x || !info.isConnected) throw Error("המסך הוחלף");
-    if (local) {
+    if (c !== x) throw Error("המסך הוחלף");
+    if (actionMode === "local") {
       const sw = clerkFrame()
         ? parent.navigator.serviceWorker
         : navigator.serviceWorker;
@@ -518,25 +797,26 @@ async function makePack(local) {
             }
           });
         });
-      if (!(await caches.match(new URL("offline.html", document.baseURI).href)))
-        throw Error("דף העותקים לא נשמר. הורידו קובץ מוצפן.");
       await packDB("put", pack);
-      info.textContent =
-        "העותק נשמר בדפדפן. פתחו את דף העותקים ושמרו אותו בסימניות.";
+      if (info)
+        info.textContent =
+          "העותק המוצפן נשמר בדפדפן. פתחו את דף העותקים ושמרו אותו בסימניות.";
     } else {
       download(
         "BRICHKA-Travel-" + today() + ".html",
         readerHTML(pack),
         "text/html;charset=utf-8",
       );
-      info.textContent =
-        "הוכן עותק מוצפן עם " +
-        documents.length +
-        " קבצים. פתחו אותו מההורדות לפני היציאה.";
+      if (info)
+        info.textContent =
+          "הוכן עותק מוצפן עם " +
+          documents.length +
+          " קבצים. פתחו אותו מההורדות לפני היציאה.";
     }
-    $("lock1").value = $("lock2").value = "";
+    if ($("lock1")) $("lock1").value = "";
+    if ($("lock2")) $("lock2").value = "";
   } catch (err) {
-    info.textContent = "לא הושלמה השמירה · " + err.message;
+    if (info) info.textContent = "לא הושלמה הפעולה · " + err.message;
   } finally {
     uploading = false;
   }

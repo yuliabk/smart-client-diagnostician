@@ -46,7 +46,11 @@ const fields = {
 const field = (k, title, type = "text", v = "") => {
   const value = c.data[k] ?? v;
   let tag = ' data-field="' + k + '" id="d_' + k + '"';
-  return `<label>${e(title)}${type === "memo" ? `<textarea rows="5"${tag}>${e(value)}</textarea>` : Array.isArray(type) ? `<select${tag}>${type.map((s) => `<option value="${e(s)}" ${value === s ? "selected" : ""}>${e(s)}</option>`).join("")}</select>` : `<input${tag} type="${type}" value="${e(value)}" ${type === "number" ? 'step="any" min="0"' : ""}>`}</label>`;
+  if (Array.isArray(type)) {
+    const opts = value && !type.includes(String(value)) ? [String(value), ...type] : type;
+    return `<label>${e(title)}<select${tag}>${opts.map((s) => `<option value="${e(s)}" ${String(value) === s ? "selected" : ""}>${e(s || "בחירה…")}</option>`).join("")}</select></label>`;
+  }
+  return `<label>${e(title)}${type === "memo" ? `<textarea rows="5"${tag}>${e(value)}</textarea>` : `<input${tag} type="${type}" value="${e(value)}" ${type === "number" ? 'step="any" min="0"' : ""}>`}</label>`;
 };
 function tableFor(k) {
   const [title, ...head] = fields[k];
@@ -297,7 +301,7 @@ function scene(k) {
           pair(
             field("stage", "סטטוס", stages),
             field("follow", "חזרה ללקוח", "date"),
-            field("chance", "סיכוי סגירה משוער באחוזים", "number"),
+            field("chance", "סיכוי סגירה משוער באחוזים", ["", "10", "25", "50", "75", "90", "100"]),
             field("leadNote", "הערת מעקב"),
             field("customerEmail", "דוא״ל לקוח", "email"),
           ),
@@ -432,13 +436,37 @@ function scene(k) {
       return tableFor("issues") + nav("messages");
     case "retention":
       return box(
-        "שמירה על קשר",
+        "שמירה על קשר ושימור לקוחות",
         pair(
-          field("occasion", "אירוע או סיבת הפנייה"),
+          field("occasion", "אירוע או סיבת הפנייה", [
+            "",
+            "משוב לאחר חזרה מנסיעה",
+            "יום הולדת",
+            "יום נישואין",
+            "לקראת חגים (ראש השנה / פסח)",
+            "לקראת חופשת קיץ",
+            "חופשת חורף / סקי",
+            "תזכורת חידוש דרכון",
+            "הטבה ללקוח חוזר",
+            "המלצה לחברים ומשפחה",
+          ]),
           field("revisit", "מועד הפנייה הבא", "date"),
+          field("retentionChannel", "ערוץ פנייה מועדף", [
+            "WhatsApp",
+            "טלפון",
+            "דוא״ל",
+            "SMS",
+          ]),
+          field("retentionStatus", "סטטוס שימור", [
+            "ממתין לפנייה",
+            "נוצר קשר",
+            "מתעניין בנסיעה הבאה",
+            "נסגרה הזמנה חוזרת",
+            "לא רלוונטי כעת",
+          ]),
         ) +
           field("feedback", "משוב לאחר נסיעה", "memo") +
-          nav("messages"),
+          row(nav("messages", "הכנת הודעת שימור ב־WhatsApp", "main"), nav("docs", "מסמכים והזמנות"), nav("ics", "יומן ותזכורות")),
       );
     case "messages":
     case "deal":

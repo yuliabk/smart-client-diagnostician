@@ -175,7 +175,7 @@ async function action(act) {
     case "file":
       return fileAction(k, i);
     case "pack":
-      return makePack(k === "local");
+      return makePack(k);
     case "go":
       if (k === "assistant") {
         d.from = current;

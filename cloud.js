@@ -98,9 +98,11 @@ async function flushCloud() {
   })();
   try {
     await activeWrite;
-    if (!dirtyCloud())
+    if (!dirtyCloud()) {
       setSync("נשמר במשרד · " + new Date().toLocaleTimeString("he-IL"));
-    else queueCloud();
+      if (typeof syncAllCasesOffline === "function")
+        syncAllCasesOffline().catch(() => {});
+    } else queueCloud();
   } catch (err) {
     if (err.message.includes("בחלון אחר")) blocked = true;
     setSync("לא נשמר · " + err.message);
@@ -178,6 +180,59 @@ async function openRemote() {
   document.body.classList.remove("locked");
   $("authGate").replaceChildren();
   go(initialTool());
+  if (typeof syncAllCasesOffline === "function")
+    syncAllCasesOffline().catch(() => {});
+  if (db.config.gateway && typeof gatewayCall === "function") {
+    const gwUrl = db.config.gateway;
+    gatewayCall({ url: gwUrl }, { id: uid(), kind: "health", data: {} })
+      .then((res) => {
+        if (
+          db.config.gateway === gwUrl &&
+          res?.ok &&
+          Array.isArray(res.services)
+        ) {
+          partner = { url: gwUrl, token: "", services: res.services };
+          if (current === "integrations" || current === "search") go(current);
+        }
+      })
+      .catch(() => {});
+  }
+}
+async function openLocalOffline() {
+  if (typeof offlineVaultCases !== "function")
+    throw Error("המאגר המקומי אינו זמין");
+  const list = await offlineVaultCases();
+  if (!list.length) {
+    showToast("אין עדיין תיקים שמורים במכשיר. התחברו פעם אחת לסנכרון אוטומטי.");
+    return;
+  }
+  ready = false;
+  isolated = true;
+  mode = "offline";
+  remote = {
+    office: { id: "offline", title: "תיקים ללא אינטרנט", disabled: [], plan: "Offline" },
+    email: "offline@local",
+    role: "agent",
+  };
+  db = fresh();
+  db.cases = list
+    .map((s) => ({
+      id: s.id,
+      v: s.v || {},
+      data: s.data || {},
+      lists: s.lists || {},
+      versions: s.versions || [],
+      styles: s.styles || [],
+      questions: s.questions || [],
+      updated: s.updated || Date.now(),
+    }))
+    .sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  c = db.cases[0];
+  hydrate();
+  setSync("מצב ללא אינטרנט · קריאה מהמכשיר");
+  document.body.classList.remove("locked");
+  $("authGate").replaceChildren();
+  go(location.hash.slice(1) && allowed(location.hash.slice(1)) ? location.hash.slice(1) : "offline");
 }
 const plans = ["Academy", "Basic", "Pro", "Agency", "Enterprise"];
 const presets = {
@@ -188,6 +243,12 @@ const presets = {
   Enterprise: [],
 };
 function cloudUI() {
+  if (mode === "offline")
+    return box(
+      "מצב ללא אינטרנט",
+      "<p>התיקים והמסמכים נטענו מהמאגר המקומי במכשיר. בעת חזרת החיבור, רעננו את העמוד לכניסה למשרד.</p>" +
+        row(b("ניסיון חיבור למשרד", "reload", "main"), nav("offline", "ניהול עותקים ללא אינטרנט")),
+    );
   const admin = remote.role === "admin";
   return (
     box(
@@ -259,6 +320,8 @@ function cloudUI() {
 }
 async function cloudAction(a, k) {
   switch (a) {
+    case "openOffline":
+      return openLocalOffline();
     case "login":
     case "signup": {
       const email = $("mail").value.trim(),

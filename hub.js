@@ -203,8 +203,12 @@ function save() {
   if (!ready) return;
   snapshot();
   db.active = c.id;
-  if (mode === "cloud") queueCloud();
-  else return false;
+  if (mode === "cloud") {
+    queueCloud();
+    if (typeof queueOfflineSync === "function") queueOfflineSync();
+  } else if (mode === "offline") {
+    if (typeof queueOfflineSync === "function") queueOfflineSync();
+  } else return false;
   return true;
 }
 function changeCase(x, page = "diagnostician") {
@@ -374,7 +378,7 @@ function searchAll(q) {
   );
 }
 function go(k, record = true) {
-  if (mode !== "cloud") return;
+  if (mode !== "cloud" && mode !== "offline") return;
   if (!allowed(k)) {
     showToast("הכלי אינו זמין למשרד");
     k = "home";
@@ -399,9 +403,9 @@ function go(k, record = true) {
     !c.v.icsDest
   )
     carry();
-  if (["search", "messages", "docs"].includes(k)) autofillTrip();
+  if (["search", "messages", "docs", "retention", "ics"].includes(k)) autofillTrip();
   current = k;
-  if (["app7", "app3", "ics", "docs"].includes(k)) carryKnown();
+  if (["app7", "app3", "ics", "docs", "retention"].includes(k)) carryKnown();
   prefs.last = k;
   if (!prefs.tabs.includes(k)) prefs.tabs.push(k);
   write("bth-prefs", prefs);
@@ -456,7 +460,7 @@ function go(k, record = true) {
         ? [nav(next, "המשך · " + nameOf(next), "main")]
         : []),
     ) +
-    "<small>Powered by BRICHKA AI · Travel Hub 4.0</small>";
+    "<small>Powered by BRICHKA AI · Travel Hub 4.1</small>";
   document.title = "Brichka AI | TRAVEL HUB";
   translateUI(document.body);
   window.scrollTo(0, 0);
@@ -505,8 +509,8 @@ function startHub() {
     let el = ev.target.closest("[data-act]");
     if (el) {
       if (
-        mode !== "cloud" &&
-        !["signup", "login", "close", "again"].includes(el.dataset.act)
+        !["cloud", "offline"].includes(mode) &&
+        !["signup", "login", "close", "again", "openOffline"].includes(el.dataset.act)
       )
         return;
       action(el.dataset.act).catch((err) => showToast(err.message));
