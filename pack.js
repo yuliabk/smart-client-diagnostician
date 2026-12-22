@@ -188,6 +188,7 @@ function offlinePanel() {
     "</p></div>" +
     nav("docs", "מסמכים והזמנות", "plain") +
     "</section>" +
+    streetPanel() +
     box(
       "הכנת עותק לקריאה בלבד",
       "<p>העותק כולל את המסלול היומי, סיכום הנסיעה, אנשי הקשר, ההזמנות, השוברים, תוצאות חיפוש ואת הקבצים הפעילים בתיק. אין צורך בחיבור או בכניסה לחשבון לפתיחת קובץ שהורד.</p><p>בחרו סיסמה ייחודית ושמרו אותה בנפרד. אי אפשר לאפס אותה בעותק. הורידו שוב אחרי כל שינוי. אל תשמרו במכשיר משותף.</p>" +
@@ -204,7 +205,7 @@ function offlinePanel() {
     ) +
     box(
       "מפות לדרך",
-      '<p>מפת התמצאות לפי שדות התעופה בתיק. לצפייה ברחובות ללא רשת, הוסיפו מראש מפה כתמונה או PDF. ניתן להציג גם תוואי GPX או GeoJSON. אין כאן ניווט בזמן אמת.</p><div id="worldMap"></div>' +
+      '<p>מפת התמצאות לפי שדות התעופה בתיק. לצפייה ברחובות ללא רשת, הוסיפו מראש מפה כתמונה או PDF. ניתן להציג גם תוואי GPX או GeoJSON.</p><div id="worldMap"></div>' +
         row(nav("search", "בחירת שדות תעופה"), nav("docs", "העלאת מפה")),
     ) +
     tableFor("days") +
@@ -212,6 +213,7 @@ function offlinePanel() {
   );
 }
 function mountOffline() {
+  setupArea();
   const p = $("worldMap");
   if (!p) return;
   routePicture(c)
@@ -261,7 +263,8 @@ function packDB(op, arg) {
   });
 }
 function packReader() {
-  let active,
+  let stopNav,
+    active,
     links = [],
     timer;
   const el = (id) => document.getElementById(id);
@@ -272,6 +275,8 @@ function packReader() {
     return n;
   }
   function lock() {
+    stopNav?.();
+    stopNav = null;
     clearTimeout(timer);
     el("reader").replaceChildren();
     el("auth").hidden = false;
@@ -334,6 +339,8 @@ function packReader() {
           new Date(active.id).toLocaleString("he-IL") +
           " · לקריאה בלבד",
       );
+      if (pack.streets)
+        stopNav = showNavigation(tag(root, "div", ""), pack.streets);
       for (const [name, body] of pack.groups) {
         if (!body) continue;
         tag(root, "h2", name);
@@ -389,7 +396,7 @@ function readerHTML(pack) {
     "</script><script>const tripDecode=" +
     tripDecode.toString() +
     ";\n" +
-    [paintTrack, packKey, packDB, packReader]
+    [walkingGraph, showNavigation, paintTrack, packKey, packDB, packReader]
       .map((f) => f.toString())
       .join("\n") +
     "\npackReader();</script></html>"
@@ -418,6 +425,7 @@ async function makePack(local) {
       (x.lists[k] || [])
         .map((r) =>
           Object.entries(r)
+            .filter(([i]) => /^\d+$/.test(i) && fields[k][+i + 1])
             .filter(([i, v]) => v)
             .map(
               ([i, v]) =>
@@ -430,6 +438,7 @@ async function makePack(local) {
         .join("\n");
     const payload = {
       title: caption(x),
+      streets: mapFor(x),
       map: await routePicture(x),
       groups: [
         ["מועדי נסיעה", [tripStart(x), tripEnd(x)].filter(Boolean).join(" - ")],

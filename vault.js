@@ -56,7 +56,7 @@ const phaseNow = (x) =>
       ? 1
       : 0;
 let uploading = false;
-async function fileText(ext, bytes) {
+async function fileText(ext, bytes, scan) {
   const decode = (t) => new TextDecoder().decode(t);
   if (["csv", "txt", "ics"].includes(ext))
     return decode(bytes.subarray(0, 150000));
@@ -73,6 +73,8 @@ async function fileText(ext, bytes) {
     try {
       const doc = await job.promise;
       let text = "";
+      if (scan && doc.numPages > 15)
+        scan.issue = "נבדקו רק 15 העמודים הראשונים.";
       for (
         let i = 1;
         i <= Math.min(doc.numPages, 15) && text.length < 80000;
@@ -80,7 +82,29 @@ async function fileText(ext, bytes) {
       ) {
         const page = await doc.getPage(i),
           items = (await page.getTextContent()).items;
-        text += items.map((t) => t.str).join(" ") + "\n";
+        const plain = items
+          .map((t) => (t.str || "") + (t.hasEOL ? "\n" : " "))
+          .join("");
+        if (scan && (scan.force || plain.replace(/\s/g, "").length < 60)) {
+          const view = page.getViewport({ scale: 1 }),
+            scale = Math.min(3, 2400 / Math.max(view.width, view.height)),
+            viewport = page.getViewport({ scale });
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.ceil(viewport.width);
+          canvas.height = Math.ceil(viewport.height);
+          scan.page = i;
+          try {
+            await page.render({
+              canvasContext: canvas.getContext("2d"),
+              viewport,
+            }).promise;
+            text += ((await recognizePage(canvas, scan)) || plain) + "\n";
+          } catch {
+            scan.issue = "זיהוי תמונה במסמך נכשל. יש לבדוק את תוכן המסמך.";
+            text += plain + "\n";
+          }
+          canvas.width = canvas.height = 0;
+        } else text += plain + "\n";
         page.cleanup();
       }
       return text;
@@ -162,7 +186,7 @@ function checkBytes(bytes, ext) {
   const prefix = new TextDecoder("latin1").decode(bytes.subarray(0, 64));
   const test = {
     pdf: /^%PDF-/,
-    png: /^\x89PNG/,
+    png: /^[\x89‰]PNG/,
     jpg: /^\xff\xd8\xff/,
     jpeg: /^\xff\xd8\xff/,
     webp: /^RIFF....WEBP/s,
@@ -222,8 +246,9 @@ async function addFiles(files, forced) {
         const hash = await hashFile(buf);
         if (known.some((z) => z.hash === hash))
           throw Error("הקובץ כבר קיים בתיק");
-        const text = await fileText(ext, buf).catch(() => "");
-        const info = scanFile(f.name, text, x);
+        const info = await analyzeAttachment(f, buf, x);
+        if (x !== c || remote?.office.id !== office)
+          throw Error("התיק השתנה במהלך הקריאה. לא בוצעה העלאה.");
         if (forced) {
           info.kind = forced;
           info.phase = phases[1];
@@ -250,11 +275,17 @@ async function addFiles(files, forced) {
         await rpc("file_finish", base);
         pending = null;
         known.push({ id, hash });
+        const added = fillReservation(x, info, id);
         (x.data.fileNotes ??= {})[id] = info;
         x.updated = Date.now();
         save();
         await flushCloud();
-        outcome.push(f.name + " · נשמר");
+        outcome.push(
+          f.name +
+            " · נשמר" +
+            (added ? " · " + added : "") +
+            (info.issue ? " · " + info.issue : ""),
+        );
       } catch (err) {
         if (pending) await rpc("file_abort", pending).catch(() => {});
         outcome.push(f.name + " · " + err.message);
@@ -265,6 +296,7 @@ async function addFiles(files, forced) {
   } finally {
     uploading = false;
     if (c === x && current === "docs") {
+      refreshReservations();
       bar();
       await renderFiles(x);
     }
@@ -281,7 +313,8 @@ function vaultPanel() {
     "</section>" +
     box(
       "קבצים בתיק",
-      '<label class="dropArea" id="dropArea"><strong>＋ בחירת קבצים או גרירה לכאן</strong><span>PDF · Word · Excel · PowerPoint · JPG · PNG · WebP · TXT · CSV · ICS · GPX · GeoJSON</span><small>עד 10 MB לקובץ ו־100 MB לתיק. הקבצים זמינים לחברי המשרד המורשים. אין להעלות פרטי תשלום או מסמכי זיהוי.</small><input type="file" multiple id="tripUpload" accept="' +
+      '<div class="row"><label>שפות זיהוי התמונה<select id="ocrLang"><option value="eng+heb+rus">אנגלית, עברית ורוסית</option><option value="eng+heb">עברית ואנגלית</option><option value="eng+rus">רוסית ואנגלית</option><option value="eng">אנגלית</option></select></label><small>הסריקה מתבצעת במכשיר. פרטים שזוהו ימלאו הזמנה במצב ״לבדיקה״. יש לאמת אותם מול המקור.</small></div>' +
+        '<label class="dropArea" id="dropArea"><strong>＋ בחירת קבצים או גרירה לכאן</strong><span>PDF · Word · Excel · PowerPoint · JPG · PNG · WebP · TXT · CSV · ICS · GPX · GeoJSON</span><small>עד 10 MB לקובץ ו־100 MB לתיק. הקבצים זמינים לחברי המשרד המורשים. אין להעלות פרטי תשלום או מסמכי זיהוי.</small><input type="file" multiple id="tripUpload" accept="' +
         Object.keys(tripMime)
           .map((t) => "." + t)
           .join(",") +
@@ -311,9 +344,11 @@ function vaultPanel() {
             statuses.map((s) => "<option>" + s + "</option>").join("") +
             "</select>",
         ) +
-        '<small>סוג המסמך והפרטים שחולצו הם הצעות לבדיקה. מסמך סרוק או מוצפן דורש בדיקה ידנית.</small><div class="stack" id="docRows">טוענים מסמכים…</div>',
+        '<small>PDF עד 15 עמודים ותמונות JPG, PNG, WebP. קובץ נעול או לא קריא דורש הזנה ידנית.</small><div class="stack" id="docRows">טוענים מסמכים…</div><details><summary>בדיקת תקינות הסריקה במכשיר</summary><p>בדיקת תמונה ו־PDF סרוק עם נתונים פיקטיביים. אינה שומרת קבצים בתיק.</p><button type="button" id="testScan">בדיקת OCR במכשיר</button><p id="scanResult" role="status" class="pre"></p></details>',
     ) +
+    '<div id="bookingRows">' +
     tableFor("reservations") +
+    "</div>" +
     row(nav("app7"), nav("ics"), nav("offline"))
   );
 }
@@ -321,6 +356,7 @@ function mountVault() {
   const drop = $("dropArea"),
     input = $("tripUpload");
   if (!drop) return;
+  $("testScan").onclick = deviceCheck;
   input.onchange = () => {
     addFiles([...input.files]);
     input.value = "";
@@ -431,6 +467,17 @@ async function renderFiles(x) {
               b("הורדה", "file:download:" + f.id),
               b("בדיקת תוכן מחדש", "file:scan:" + f.id),
             ) +
+            '<p class="sub">' +
+            e(
+              [
+                m.ocr != null ? "OCR · " + m.ocr + "/100" : "",
+                m.applied ? "הוזנה טיוטת הזמנה לבדיקה" : "",
+                m.issue,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            ) +
+            "</p>" +
             pair(
               ctrl("kind", "סוג", tripKinds),
               ctrl("phase", "שלב", phases),
@@ -503,17 +550,34 @@ async function fileAction(k, id) {
     ext = tripExt(f.name);
   if (c !== x) return;
   if (k === "scan") {
-    const info = scanFile(f.name, await fileText(ext, buf).catch(() => ""), x);
-    const prev = tripMeta(x, id);
-    (x.data.fileNotes ??= {})[id] = {
-      ...info,
-      ...prev,
-      dates: info.dates,
-      summary: info.summary,
-      ref: prev.ref || info.ref,
-    };
-    save();
-    await renderFiles(x);
+    if (uploading) return;
+    uploading = true;
+    try {
+      const info = await analyzeAttachment(f, buf, x, true);
+      if (c !== x || !$("docRows")) return;
+      const prev = tripMeta(x, id);
+      const m = {
+        ...info,
+        ...prev,
+        status: "לבדיקה",
+        issue: info.issue,
+        ocr: info.ocr,
+        booking: info.booking,
+        dates: info.dates,
+        summary: info.summary || prev.summary,
+        ref: prev.ref || info.ref,
+      };
+      const outcome = fillReservation(x, m, id);
+      (x.data.fileNotes ??= {})[id] = m;
+      x.updated = Date.now();
+      save();
+      await flushCloud();
+      refreshReservations();
+      await renderFiles(x);
+      vaultStatus(info.issue || outcome || "הסריקה הושלמה. בדקו את הפרטים.");
+    } finally {
+      uploading = false;
+    }
     return;
   }
   if (k === "download") return download(f.name, buf, tripMime[ext]);
