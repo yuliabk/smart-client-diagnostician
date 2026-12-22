@@ -44,7 +44,7 @@ function streetPanel() {
     findPlace(c.data.liveDest || c.v.fDestination)?.[1]?.[0] || c.data.liveTo;
   return box(
     "ניווט ברכב וברגל ללא אינטרנט",
-    "<p>בחרו אזור עם חיבור לרשת. אחרי ההורדה שמרו את התיק המוצפן למטה כדי לקחת את המפה לדרך. בכל עותק נשמר אזור אחד. רק אזור המפה נשלח לספקי המפות OpenFreeMap ו־Private.coffee. היעד המדויק ומיקום ה־GPS נשארים במכשיר.</p><label>מצב ניווט<select id=navMode><option value=walk>הליכה</option><option value=car>רכב והליכה עם קול בעברית</option></select></label>" +
+    "<p>בחרו אזור עם חיבור לרשת. אחרי ההורדה שמרו את התיק המוצפן למטה כדי לקחת את המפה לדרך. אפשר לשמור אזור ידני אחד בנוסף למפות האוטומטיות. רק אזור המפה נשלח לספקי המפות OpenFreeMap ו־Private.coffee. היעד המדויק ומיקום ה־GPS נשארים במכשיר.</p><label>מצב ניווט<select id=navMode><option value=walk>הליכה</option><option value=car>רכב והליכה עם קול בעברית</option></select></label>" +
       pair(
         '<label>מרכז המפה<select id="navCity"><option value="">קואורדינטות לבחירה</option>' +
           regionCenters
@@ -424,8 +424,8 @@ function showNavigation(root, area) {
   mode.setAttribute("aria-label", "אופן התנועה");
   mode.style.cssText = "padding:12px;font:inherit;border-radius:12px";
   if (canDrive) tag("option", "נהיגה ברכב", mode).value = "car";
-  tag("option", "הליכה", mode).value = "walk";
-  mode.hidden = !canDrive;
+  if (!area.world) tag("option", "הליכה", mode).value = "walk";
+  mode.hidden = !canDrive || !!area.world;
   let car = canDrive,
     driving,
     progress = {},
@@ -441,6 +441,9 @@ function showNavigation(root, area) {
     warning.textContent = car
       ? "כבישים מיום " +
         (area.roads.date || area.date) +
+        (area.roads.airports?.length
+          ? " · נקודת הגישה לשדה משוערת. יש לבדוק את הטרמינל ואת שער הכניסה לפני הנסיעה."
+          : "") +
         " · השאירו את הדף פתוח ואת המסך פעיל. המסלול משוער לרכב פרטי. אין עדכוני תנועה, חסימות או אימות מלא של אזורים מוגבלי כניסה. התמרורים קובעים. אין לתפעל תוך כדי נהיגה."
       : "";
   }
@@ -466,7 +469,11 @@ function showNavigation(root, area) {
   const steps = tag("ol", "", details);
   tag(
     "small",
-    "מפה מיום " + area.date + " · OpenFreeMap · © OpenMapTiles · ",
+    "מפה מיום " +
+      area.date +
+      (area.world
+        ? " · BRouter · GeoNames CC BY 4.0 · "
+        : " · OpenFreeMap · © OpenMapTiles · "),
     root,
   );
   const credit = tag("a", "© OpenStreetMap contributors · ODbL");
@@ -513,7 +520,9 @@ function showNavigation(root, area) {
     tag("summary", "מקורות המפה והקול", creditInfo);
     tag(
       "p",
-      "© OpenStreetMap contributors · ODbL 1.0 · OpenStreetMap France / Private.coffee. " +
+      (area.world
+        ? "© OpenStreetMap contributors · ODbL 1.0 · BRouter. "
+        : "© OpenStreetMap contributors · ODbL 1.0 · OpenStreetMap France / Private.coffee. ") +
         area.audio.credit,
       creditInfo,
     ).style.overflowWrap = "anywhere";
@@ -556,8 +565,10 @@ function showNavigation(root, area) {
       : "המשיכו עד סוף המסלול";
     msg.textContent =
       "מסלול נהיגה משוער · " +
-      Math.round(left) +
-      " מ׳ · " +
+      (left >= 1000
+        ? (left / 1000).toFixed(1) + " ק״מ"
+        : Math.round(left) + " מ׳") +
+      " · " +
       (minutes <= 1 ? "כדקה" : "כ־" + minutes + " דקות") +
       " · " +
       suffix +
@@ -616,7 +627,7 @@ function showNavigation(root, area) {
   }
   function driveFix(p, accuracy, heading, now) {
     center = p;
-    zoom = Math.max(4, zoom);
+    zoom = Math.max(area.world ? (width * m) / 1300 : 4, zoom);
     if (!end) {
       start = p;
       compute(true);
@@ -688,6 +699,37 @@ function showNavigation(root, area) {
       } else {
         g.strokeStyle = color;
         g.lineWidth = size;
+        g.stroke();
+      }
+    }
+    if (area.world) {
+      const { points, ways } = area.roads;
+      const s = scale(),
+        dx = 550 / s,
+        dy = 450 / s;
+      for (const major of [false, true]) {
+        g.beginPath();
+        for (const [, list, , , speed] of ways) {
+          if (speed >= 50 !== major || (!major && (width * m) / zoom > 45000))
+            continue;
+          for (let j = 1; j < list.length; j++) {
+            const a = points[list[j - 1]],
+              b = points[list[j]];
+            if (
+              Math.min(a[0], b[0]) > center[0] + dx ||
+              Math.max(a[0], b[0]) < center[0] - dx ||
+              Math.min(a[1], b[1]) > center[1] + dy ||
+              Math.max(a[1], b[1]) < center[1] - dy
+            )
+              continue;
+            g.moveTo(...xy(a));
+            g.lineTo(...xy(b));
+          }
+        }
+        g.lineWidth =
+          (major ? 5 : 3) *
+          Math.min(1, Math.max(0.28, (5000 * zoom) / (width * m)));
+        g.strokeStyle = major ? "#ce9955" : "#b3c0c4";
         g.stroke();
       }
     }
@@ -928,7 +970,7 @@ function showNavigation(root, area) {
   };
   canvas.onpointercancel = () => (drag = null);
   button("הגדלה +", () => {
-    zoom = Math.min(32, zoom * 1.7);
+    zoom = Math.min(area.world ? (width * m) / 120 : 32, zoom * 1.7);
     draw();
   });
   button("הקטנה -", () => {
@@ -959,18 +1001,26 @@ function showNavigation(root, area) {
     fit();
   }
   button("איפוס", clear);
-  const streetCheck = button("בדיקת מסלול הליכה", () => {
-    if (car) {
-      mode.value = "walk";
-      mode.onchange();
-    }
-    clear();
-    graph ??= walkingGraph(features, m);
-    start = graph.longest[0];
-    end = graph.longest.at(-1);
-    compute();
-    if (route) msg.textContent += " · בדיקה על רחוב במפה";
-  });
+  if (area.leg)
+    button("חזרה למסלול המתוכנן", () => {
+      clear();
+      start = area.leg.from;
+      end = area.leg.to;
+      compute();
+    });
+  if (!area.world)
+    button("בדיקת מסלול הליכה", () => {
+      if (car) {
+        mode.value = "walk";
+        mode.onchange();
+      }
+      clear();
+      graph ??= walkingGraph(features, m);
+      start = graph.longest[0];
+      end = graph.longest.at(-1);
+      compute();
+      if (route) msg.textContent += " · בדיקה על רחוב במפה";
+    });
   if (canDrive) {
     const test = button(
       "בדיקת סטייה וחישוב מחדש",
@@ -1128,6 +1178,11 @@ function showNavigation(root, area) {
     bar,
   );
   draw();
+  if (area.leg) {
+    start = area.leg.from;
+    end = area.leg.to;
+    compute();
+  }
   const leave = () => {
     closed = true;
     speaker?.close();
