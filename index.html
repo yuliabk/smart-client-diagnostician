@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Brichka AI — פורטל מאבחן לקוח חכם</title>
+  <title>Brichka AI | TRAVEL HUB</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     :root {
@@ -64,11 +64,11 @@
           <img id="siteLogo" alt="לוגו המשרד" class="h-12 w-auto max-w-[130px] object-contain rounded-xl border border-[var(--card-border)] bg-[var(--background)] p-1 shrink-0" />
           <div class="min-w-0">
             <div class="flex flex-wrap items-center gap-2">
-              <h1 id="siteOfficeTitle" class="text-lg sm:text-xl font-bold tracking-tight">Brichka AI — מאבחן לקוח חכם</h1>
+              <h1 id="siteOfficeTitle" dir="ltr" class="text-lg sm:text-xl font-bold tracking-tight">Brichka AI | TRAVEL HUB</h1>
               <span class="text-xs font-medium px-2.5 py-0.5 rounded-full border soft-success">מחובר ל-Google Workspace</span>
             </div>
             <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
-              פורטל בירור צרכים ← בריף אחיד (אפליקציה 7 מחקר יעד / אפליקציה 3 הצעת מחיר) + שאלות השלמה + וואטסאפ
+              כלי עבודה לסוכני נסיעות | אבחון לקוחות, מחקר יעדים, הצעות מחיר, יומן וגבייה
             </p>
           </div>
         </div>
@@ -90,7 +90,7 @@
       <!-- Main 5-Page Site Navigation -->
       <nav class="flex overflow-x-auto whitespace-nowrap gap-1.5 pt-2 border-t border-[var(--card-border)]">
         <button type="button" data-page="diagnostician" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
-          1. מאבחן לקוח (טופס + הזנה ידנית)
+          1. מאבחן לקוח חכם
         </button>
         <button type="button" data-page="miniapps" class="nav-btn text-xs sm:text-sm font-semibold px-3.5 py-2 rounded-lg border transition">
           2. מיני-אפליקציות המשרד
@@ -698,7 +698,8 @@
       } else {
         $('siteLogo').classList.add('hidden');
       }
-      $('siteOfficeTitle').textContent = (o.name ? o.name + ' — ' : '') + 'מאבחן לקוח חכם';
+      $('siteOfficeTitle').textContent = (o.name || DEFAULT_OFFICE.name) + ' | TRAVEL HUB';
+      document.title = $('siteOfficeTitle').textContent;
       $('bfDisclosureLabel').textContent = `קראתי ואישרתי את הגילוי הנאות ותנאי השירות${o.name ? ' של ' + o.name : ' של המשרד'}.`;
 
       const setHref = (id, url) => {
