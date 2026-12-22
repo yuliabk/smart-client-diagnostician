@@ -622,7 +622,7 @@ function vaultPanel() {
             statuses.map((s) => "<option>" + s + "</option>").join("") +
             "</select>",
         ) +
-        '<small>PDF עד 15 עמודים ותמונות JPG, PNG, WebP (כולל OCR מקומי במכשיר). קבצי KML, EML, MD, JSON, RTF ו־HTML מומרים אוטומטית לקריאה ושמירה מאובטחת.</small><div class="stack" id="docRows">טוענים מסמכים…</div><details><summary>בדיקת תקינות הסריקה במכשיר</summary><p>בדיקת תמונה ו־PDF סרוק עם נתונים פיקטיביים. אינה שומרת קבצים בתיק.</p><button type="button" id="testScan">בדיקת OCR במכשיר</button><p id="scanResult" role="status" class="pre"></p></details>',
+        '<small>PDF עד 15 עמודים ותמונות JPG, PNG, WebP (כולל OCR מקומי במכשיר). קבצי KML, EML, MD, JSON, RTF ו־HTML מומרים אוטומטית לקריאה ושמירה מאובטחת.</small><div class="stack" id="docRows">טוענים מסמכים…</div><div class="stack" id="tripDocs"></div><details><summary>בדיקת תקינות הסריקה במכשיר</summary><p>בדיקת תמונה ו־PDF סרוק עם נתונים פיקטיביים. אינה שומרת קבצים בתיק.</p><button type="button" id="testScan">בדיקת OCR במכשיר</button><p id="scanResult" role="status" class="pre"></p></details>',
     ) +
     '<div id="bookingRows">' +
     tableFor("reservations") +
@@ -677,6 +677,7 @@ function mountVault() {
   for (const key of ["docPhase", "docSearch", "docStatus"])
     $(key).oninput = filterFiles;
   renderFiles(c);
+  renderTripDocs(c);
 }
 function filterFiles() {
   const nodes = document.querySelectorAll("#docRows details");

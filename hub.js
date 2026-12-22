@@ -216,10 +216,12 @@ function changeCase(x, page = "diagnostician") {
   c = x;
   hydrate();
   go(page);
+  if (linkable() && linkOf(x)) syncLink(x);
 }
 function createCase(x = empty()) {
   save();
   db.cases.unshift(x);
+  linkSent.set(x.id, JSON.stringify(linkFacts(x)));
   changeCase(x);
 }
 function carry(force = false) {
@@ -438,7 +440,7 @@ function go(k, record = true) {
   }
   snapshot();
   bar();
-  $("extra").innerHTML = livePanel(k) + screenFor(k);
+  $("extra").innerHTML = livePanel(k) + screenFor(k) + linkPanel(k);
   smartFields();
   liveTotals();
   if (cleanBefore.has(docKey(c))) c.updated = previousTime;

@@ -120,6 +120,7 @@ function restoreFile() {
         )
           throw Error();
         delete x.data.fileNotes;
+        delete x.data.link;
         return { ...x, id: uid() };
       });
       if (
@@ -174,6 +175,8 @@ async function action(act) {
   switch (a) {
     case "file":
       return fileAction(k, i);
+    case "link":
+      return linkAction(k, i);
     case "pack":
       return makePack(k);
     case "go":
@@ -249,6 +252,7 @@ async function action(act) {
       x.lists.receipts = [];
       x.versions = [];
       delete x.data.fileNotes;
+      delete x.data.link;
       x.lists.reservations = [];
       x.data.stage = stages[0];
       x.v.q3Output = x.v.icsMsgOut = x.v.whatsappOutput = null;
