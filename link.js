@@ -197,7 +197,7 @@ async function ensureTrip(x) {
 }
 // One way to the bot, always in the same window: to this case's Trip, or to the workspace when there is no Trip yet.
 let leaving = false;
-async function openInBot(service) {
+async function openInBot(service, path) {
   if (!clerkFrame()) return window.open(botSite + "/agent", "_blank", "noopener");
   if (leaving) return;
   leaving = true;
@@ -211,7 +211,7 @@ async function openInBot(service) {
     parent.location.assign(
       parent.location.origin +
         (!trip
-          ? "/agent"
+          ? path || "/agent"
           : service
             ? "/book?continue=" + encodeURIComponent(trip) + "&add=" + encodeURIComponent(service)
             : "/dashboard/trips/" + encodeURIComponent(trip)),
@@ -224,6 +224,7 @@ async function openInBot(service) {
 }
 // The site around the office shows the menu and the AI assistant. It gets the list of tools and the trip facts
 // of the open case. The client's name, phone and mail stay in the office.
+let toldTrip;
 function tellSite() {
   if (!clerkFrame() || !c || !["cloud", "offline"].includes(mode)) return;
   const f = linkFacts(c),
@@ -254,6 +255,11 @@ function tellSite() {
       })),
     },
   };
+  try {
+    // The request bar keeps the last trip. A different case must not continue the previous client's trip.
+    if (trip !== toldTrip) parent.sessionStorage.removeItem("travel-agent:active-request:v1");
+    toldTrip = trip;
+  } catch {}
   parent.dispatchEvent(
     new parent.CustomEvent("hub:state", { detail: parent.JSON.parse(JSON.stringify(state)) }),
   );
