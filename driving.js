@@ -144,13 +144,18 @@ async function roadDownload(area, tx, ty, n) {
   if (!voice.ok) throw Error("לא ניתן להוריד את ההנחיות הקוליות");
   const audio = await voice.json();
   async function roads() {
-    if (
-      tx === 8760 &&
-      ty === 6088 &&
-      typeof DecompressionStream === "function"
-    ) {
+    // Each local ODbL extract spans a 3x3 square at zoom 14.
+    const packs = [
+      [8760, 6088, "rome"],
+      [9774, 6649, "tel-aviv"],
+      [8937, 5681, "vienna"],
+    ];
+    const local = packs.find(
+      ([x, y]) => Math.abs(tx - x) + n <= 1 && Math.abs(ty - y) + n <= 1,
+    );
+    if (local && typeof DecompressionStream === "function") {
       try {
-        const source = await fetch(tripAssets("rome-roads.bin"), {
+        const source = await fetch(tripAssets(local[2] + "-roads.bin"), {
           credentials: "omit",
         });
         if (source.ok) {
