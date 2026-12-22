@@ -1,6 +1,11 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <head>
+  <script>
+    // TRAVEL HUB lives on yb-designs.com. "?stay=1" keeps this page, for files saved in this browser.
+    if (location.hostname === "yuliabk.github.io" && self === top && navigator.onLine && !/[?&]stay=1/.test(location.search))
+      location.replace("https://www.yb-designs.com/agent/travel-office" + (/^#[a-z0-9_-]+$/i.test(location.hash) ? "?tool=" + location.hash.slice(1) : ""));
+  </script>
   <meta name="referrer" content="no-referrer">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />

@@ -1,5 +1,5 @@
-const translationRows = `הטיול ב־Travel Agent Bot|Trip in Travel Agent Bot|Поездка в Travel Agent Bot
-המשך ב־Travel Agent Bot|Continue in Travel Agent Bot|Продолжить в Travel Agent Bot
+const translationRows = `הטיול השמור של התיק|Saved trip of this file|Сохранённая поездка
+המשך לחיפוש|Continue to search|Перейти к поиску
 אפשרויות נוספות|More options|Другие действия
 הפעלת החיבור|Turn the link on|Включить связь
 חיבור לטיול קיים|Link an existing trip|Связать с поездкой

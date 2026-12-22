@@ -180,6 +180,8 @@ async function action(act) {
     case "pack":
       return makePack(k);
     case "go":
+      if (clerkFrame() && k === "assistant") return askAssistant();
+      if (clerkFrame() && k === "integrations") return leaveOffice("/agent/connections");
       if (k === "assistant") {
         d.from = current;
         d.context = nameOf(current);

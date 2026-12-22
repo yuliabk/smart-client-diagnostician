@@ -7,7 +7,7 @@ const initialTool = () => {
   let k = clerkFrame()
     ? new URLSearchParams(parent.location.search).get("tool")
     : location.hash.slice(1);
-  return k && k !== "cloud" && allowed(k) ? k : "home";
+  return k && k !== "cloud" && !(clerkFrame() && k === "assistant") && allowed(k) ? k : "home";
 };
 let syncLabel = "הנתונים נטענו מהמשרד",
   partner = null,
@@ -49,7 +49,7 @@ async function startGate() {
     `<div class="auth-card"><div class="auth-logo"><img src="brand.png" alt="Brichka AI"><b dir="ltr">BRICHKA AI <span>TRAVEL HUB</span></b></div>${content}</div>`;
   if (clerkFrame()) {
     $("authGate").innerHTML = wrap(
-      "<h1>כניסה דרך Clerk</h1><p>בודקים את הרשאת המשרד ומתחברים אוטומטית ל־Travel Agent Bot…</p>",
+      "<h1>כניסה למשרד</h1><p>בודקים את הרשאת המשרד…</p>",
     );
     try {
       await openRemote();
@@ -61,6 +61,7 @@ async function startGate() {
           row(
             b("ניסיון חוזר", "again", "main"),
             b("פתיחת תיקים שמורים ללא אינטרנט", "openOffline"),
+            '<a class="btn" target="_top" href="/agent">לחיפוש נסיעות</a>',
           ),
       );
     }
@@ -111,7 +112,7 @@ function sourceLine() {
               ? "מחובר ומאומת אוטומטית"
               : "טרם אומת")
           : clerkFrame()
-            ? "Travel Agent Bot · מחובר אוטומטית דרך Clerk"
+            ? "החיפוש מחובר"
             : "דרך Travel Agent Bot · חיבור אוטומטי בדפדפן") +
       "</span>",
     nav("integrations", "הגדרת חיבורים"),
@@ -443,7 +444,7 @@ async function directBotPost(path, data, id) {
 async function runDirectClerkJob(job) {
   const d = job.data;
   if (job.kind === "brief" || job.kind === "assistant") {
-    showToast("מתחבר אוטומטית ל־Travel Agent Bot · מעבד בקשה…");
+    showToast("מעבד את הבקשה…");
     const extracted = await directBotPost(
       "/api/agent/brief/extract",
       { message: d.message, sources: [] },
@@ -730,7 +731,7 @@ function submitJob(kind, sub) {
     id: uid(),
     target: c.id,
     office: remote.office.id,
-    source: "Travel Agent Bot",
+    source: "TRAVEL HUB",
     data,
   };
   if (db.config.gateway) {
@@ -751,7 +752,7 @@ function submitJob(kind, sub) {
     return gatewayCall(partner, job).then((out) => keepAnswer(job, out));
   }
   if (clerkFrame() && ["brief", "assistant", "search"].includes(kind)) {
-    showToast("שולח אוטומטית ל־Travel Agent Bot…");
+    showToast("מחפשים…");
     return runLinkedJob(job, c)
       .then((out) => {
         keepAnswer(job, out);

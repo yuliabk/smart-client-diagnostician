@@ -1109,3 +1109,15 @@ input[type="date"] {
 .cardFacts { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin: 0; }
 .cardFacts dt { font-size: 0.8rem; opacity: 0.75; }
 .cardFacts dd { margin: 0; font-weight: 600; font-size: 0.93rem; }
+/* Inside yb-designs.com the site shows the menu, so the office does not repeat it. */
+.in-site {
+  --bar: 0px;
+}
+.in-site #rail,
+.in-site #shade,
+.in-site #top [data-act="menu"] {
+  display: none !important;
+}
+.in-site #desk {
+  padding-bottom: 96px;
+}
