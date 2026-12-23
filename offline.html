@@ -1,4 +1,4 @@
-<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; frame-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'"><title>BRICHKA AI | תיק נסיעה ללא אינטרנט</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:860px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em;margin:.2em 0 .6em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0;border-radius:12px}iframe{height:72vh}#syncedCases div,#choices div{margin:8px 0}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיקי נסיעה ללא אינטרנט</h1><div id="syncedBlock"><h2>תיקים מסונכרנים במכשיר (פתיחה מיידית ללא סיסמה)</h2><div id="syncedCases"></div></div><details id="encryptedBlock"><summary>עותקים מוצפנים בסיסמה</summary><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק מוצפן</button></form></details><p id="msg" role="status"></p><small>מסלולים, הזמנות, מפות ומסמכים זמינים גם במצב טיסה. המסמכים המוצפנים ננעלים אחרי 15 דקות. בזמן נהיגה עם GPS המפה בלבד תישאר פתוחה.</small></section><main id="reader"></main><script id="sealed" type="application/json"></script><script>const tripDecode=(s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+<!doctype html><html dir="rtl" lang="he"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data: blob:; frame-src blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'"><title>BRICHKA AI | תיק נסיעה ללא אינטרנט</title><style>body{font:17px/1.55 system-ui;background:#eff4f7;color:#152e49;margin:0 auto;max-width:860px;padding:1em;overflow-wrap:anywhere}header{background:#103347;color:white;letter-spacing:.1em;padding:22px;border-radius:18px}main,section,details{border-radius:16px;padding:20px;background:white;margin:15px 0}main:empty{display:none}h1,h2{font-size:1.3em;margin:.2em 0 .6em}p{white-space:pre-wrap}button,a,input,summary{padding:12px;font:inherit;max-width:100%;box-sizing:border-box;border-radius:10px;cursor:pointer}button,a{display:inline-block;background:#076570;color:white;border:0;margin:5px;text-decoration:none}input,details{border:1px solid #b8d1d7}iframe,img,canvas{display:block;width:100%;border:0;border-radius:12px}iframe{height:72vh}#syncedCases div,#choices div{margin:8px 0}</style><header dir="ltr">BRICHKA AI &nbsp; / &nbsp; TRAVEL HUB</header><section id="auth"><h1>תיקי נסיעה ללא אינטרנט</h1><div id="syncedBlock"><h2>תיקים שמורים במכשיר (נמחקים ביציאה מהחשבון)</h2><div id="syncedCases"></div></div><details id="encryptedBlock"><summary>עותקים מוצפנים בסיסמה</summary><div id="choices"></div><form id="unlock"><label>סיסמת העותק <input required type="password" autocomplete="off" id="password"></label><button>פתיחת תיק מוצפן</button></form></details><p id="msg" role="status"></p><small>מסלולים, הזמנות, מפות ומסמכים זמינים גם במצב טיסה. המסמכים המוצפנים ננעלים אחרי 15 דקות. בזמן נהיגה עם GPS המפה בלבד תישאר פתוחה.</small></section><main id="reader"></main><script id="sealed" type="application/json"></script><script>const tripDecode=(s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 function roadLocation(a, b, p, m) {
   const dx = b[0] - a[0],
     dy = b[1] - a[1],
@@ -1531,6 +1531,194 @@ function packDB(op, arg) {
     };
   });
 }
+function caseVault() {
+  const paths = { cases: "id", files: "key", keys: "id" };
+  const open = (name, create) =>
+    new Promise((resolve, reject) => {
+      const r = indexedDB.open(name, 1);
+      r.onupgradeneeded = () => {
+        if (!create) return r.transaction.abort();
+        for (const [store, keyPath] of Object.entries(paths))
+          r.result.createObjectStore(store, { keyPath });
+      };
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = (ev) => {
+        ev.preventDefault?.();
+        if (create) reject(r.error);
+        else resolve(null);
+      };
+    });
+  const run = (d, names, mode, work) =>
+    new Promise((resolve, reject) => {
+      const t = d.transaction(names, mode);
+      let out;
+      t.oncomplete = () => {
+        d.close();
+        resolve(out);
+      };
+      t.onabort = () => {
+        d.close();
+        reject(t.error || Error("אין מפתח פעיל לעותקים במכשיר זה"));
+      };
+      work(t, (value) => (out = value));
+    });
+  const use = async (names, mode, work) =>
+    run(await open("brichka-offline-vault-v2", true), names, mode, work);
+  const ask = (names, op, arg) =>
+    use([names], "readonly", (t, done) => {
+      const r = t.objectStore(names)[op](arg);
+      r.onsuccess = () => done(r.result);
+    });
+  const newKey = async (owner) => ({
+    id: "device",
+    tag: crypto.randomUUID(),
+    owner,
+    key: await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]),
+  });
+  // A sealed record opens only in its own place.
+  const place = (store, id) => new TextEncoder().encode(store + "/" + id);
+  async function seal(k, store, value) {
+    const { blob, ...rest } = value,
+      id = value[paths[store]],
+      head = new TextEncoder().encode(JSON.stringify(rest)),
+      body = blob ? new Uint8Array(blob) : new Uint8Array(0),
+      plain = new Uint8Array(4 + head.length + body.length),
+      iv = crypto.getRandomValues(new Uint8Array(12));
+    new DataView(plain.buffer).setUint32(0, head.length);
+    plain.set(head, 4);
+    plain.set(body, 4 + head.length);
+    const data = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: place(store, id) }, k.key, plain);
+    return { [paths[store]]: id, ...(store === "files" ? { caseId: value.caseId } : {}), iv, data };
+  }
+  async function unseal(k, store, record) {
+    if (!k || !record) return undefined;
+    try {
+      const plain = new Uint8Array(
+          await crypto.subtle.decrypt(
+            { name: "AES-GCM", iv: record.iv, additionalData: place(store, record[paths[store]]) },
+            k.key,
+            record.data,
+          ),
+        ),
+        size = new DataView(plain.buffer).getUint32(0),
+        value = JSON.parse(new TextDecoder().decode(plain.subarray(4, 4 + size)));
+      if (plain.length > 4 + size) value.blob = plain.slice(4 + size);
+      return value;
+    } catch {
+      return undefined;
+    }
+  }
+  // Written only if the key is still the one it was sealed with, so a late save cannot return after sign-out.
+  async function write(k, store, records) {
+    if (!k) throw Error("אין מפתח פעיל לעותקים במכשיר זה");
+    await use(["keys", store], "readwrite", (t) => {
+      const r = t.objectStore("keys").get("device");
+      r.onsuccess = () => {
+        if (r.result?.tag !== k.tag) return t.abort();
+        for (const record of records) t.objectStore(store).put(record);
+      };
+    });
+  }
+  const deviceKey = () => ask("keys", "get", "device");
+  // Copies from before encryption are sealed once, and the open store is deleted.
+  async function sealOldCopies() {
+    const old = await open("brichka-offline-vault-v1", false);
+    if (!old) return;
+    const found = { cases: [], files: [] };
+    await run(old, ["cases", "files"], "readonly", (t) => {
+      for (const store of Object.keys(found)) {
+        const r = t.objectStore(store).getAll();
+        r.onsuccess = () => (found[store] = r.result);
+      }
+    });
+    if (found.cases.length || found.files.length) {
+      const fresh = await newKey("");
+      await use(["keys"], "readwrite", (t) => {
+        const r = t.objectStore("keys").get("device");
+        r.onsuccess = () => r.result || t.objectStore("keys").put(fresh);
+      });
+      const k = await deviceKey();
+      for (const store of Object.keys(found))
+        for (const value of found[store]) await write(k, store, [await seal(k, store, value)]);
+    }
+    await new Promise((resolve, reject) => {
+      const r = indexedDB.deleteDatabase("brichka-offline-vault-v1");
+      r.onsuccess = resolve;
+      r.onerror = () => reject(r.error);
+    });
+  }
+  let started;
+  const start = () =>
+    (started ||= sealOldCopies().catch((err) => {
+      started = null;
+      throw err;
+    }));
+  return {
+    // The signed-in agent takes the store. Copies of another agent are deleted. Copies with no known owner
+    // stay only for cases this agent can open now.
+    async claim(email, caseIds) {
+      await start();
+      const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(email).trim().toLowerCase())),
+        owner = Array.from(new Uint8Array(hash), (x) => x.toString(16).padStart(2, "0")).join(""),
+        fresh = await newKey(owner);
+      await use(["keys", "cases", "files"], "readwrite", (t) => {
+        const keys = t.objectStore("keys"),
+          r = keys.get("device");
+        r.onsuccess = () => {
+          const have = r.result;
+          if (have?.owner === owner) return;
+          if (have?.owner !== "") {
+            t.objectStore("cases").clear();
+            t.objectStore("files").clear();
+            keys.put(fresh);
+            return;
+          }
+          keys.put({ ...have, owner });
+          for (const store of ["cases", "files"]) {
+            const all = t.objectStore(store).getAll();
+            all.onsuccess = () => {
+              for (const x of all.result)
+                if (!caseIds.includes(store === "cases" ? x.id : x.caseId)) t.objectStore(store).delete(x[paths[store]]);
+            };
+          }
+        };
+      });
+    },
+    async get(store, id) {
+      await start();
+      return unseal(await deviceKey(), store, await ask(store, "get", id));
+    },
+    async getAll(store, caseId) {
+      await start();
+      const k = await deviceKey(),
+        out = [];
+      for (const record of await ask(store, "getAll")) {
+        const value = caseId && record.caseId !== caseId ? undefined : await unseal(k, store, record);
+        if (value) out.push(value);
+      }
+      return out;
+    },
+    async put(store, value) {
+      await start();
+      const k = await deviceKey();
+      if (!k) throw Error("אין מפתח פעיל לעותקים במכשיר זה");
+      await write(k, store, [await seal(k, store, value)]);
+    },
+    // How many files each case has, without opening them.
+    async fileCounts() {
+      await start();
+      const out = {};
+      for (const f of await ask("files", "getAll")) out[f.caseId] = (out[f.caseId] || 0) + 1;
+      return out;
+    },
+    async wipe() {
+      await use(["keys", "cases", "files"], "readwrite", (t) => {
+        for (const store of Object.keys(paths)) t.objectStore(store).clear();
+      });
+      indexedDB.deleteDatabase("brichka-offline-vault-v1");
+    },
+  };
+}
 function packReader() {
   let stopNav,
     active,
@@ -1553,32 +1741,6 @@ function packReader() {
     el("msg").textContent = "";
     for (const link of links) URL.revokeObjectURL(link);
     links = [];
-  }
-  function openVaultDB(storeName, op, arg) {
-    return new Promise((resolve, reject) => {
-      const r = indexedDB.open("brichka-offline-vault-v1", 1);
-      r.onupgradeneeded = () => {
-        const db = r.result;
-        if (!db.objectStoreNames.contains("cases"))
-          db.createObjectStore("cases", { keyPath: "id" });
-        if (!db.objectStoreNames.contains("files"))
-          db.createObjectStore("files", { keyPath: "key" });
-        if (!db.objectStoreNames.contains("meta"))
-          db.createObjectStore("meta", { keyPath: "id" });
-      };
-      r.onerror = () => reject(r.error);
-      r.onsuccess = () => {
-        const db = r.result;
-        const mode = op === "get" || op === "getAll" ? "readonly" : "readwrite";
-        const t = db.transaction(storeName, mode);
-        const req = t.objectStore(storeName)[op](arg);
-        t.oncomplete = () => {
-          db.close();
-          resolve(req.result);
-        };
-        t.onabort = () => reject(t.error);
-      };
-    });
   }
   function renderPack(pack, timestamp, isEncrypted) {
     lock();
@@ -1685,11 +1847,12 @@ function packReader() {
     el("password")?.focus();
   }
   async function listSynced() {
-    const host = el("syncedCases");
+    const host = el("syncedCases"),
+      vault = caseVault();
     if (!host) return;
     host.replaceChildren();
     try {
-      const cases = ((await openVaultDB("cases", "getAll")) || []).sort(
+      const cases = (await vault.getAll("cases")).sort(
         (a, b) => (b.updated || 0) - (a.updated || 0),
       );
       if (!cases.length) {
@@ -1700,15 +1863,14 @@ function packReader() {
         );
         return;
       }
-      const allFiles = (await openVaultDB("files", "getAll")) || [];
+      const counts = await vault.fileCounts();
       for (const sc of cases) {
-        const scFiles = allFiles.filter((f) => f.caseId === sc.id);
         const div = tag(host, "div", "");
         tag(
           div,
           "button",
-          `${sc.title || "תיק נסיעה"} · ${scFiles.length} קבצים · פתיחה מיידית`,
-        ).onclick = () =>
+          `${sc.title || "תיק נסיעה"} · ${counts[sc.id] || 0} קבצים · פתיחה מיידית`,
+        ).onclick = async () =>
           renderPack(
             {
               title: sc.title,
@@ -1716,7 +1878,7 @@ function packReader() {
               journey: sc.journey,
               map: sc.map,
               groups: sc.groups,
-              files: scFiles,
+              files: await vault.getAll("files", sc.id),
             },
             sc.updated,
             false,
