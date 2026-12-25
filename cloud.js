@@ -182,8 +182,16 @@ async function openRemote() {
   $("authGate").replaceChildren();
   go(initialTool());
   linkOpened().catch((err) => showToast(err.message));
-  if (typeof syncAllCasesOffline === "function")
-    syncAllCasesOffline().catch(() => {});
+  // Copies of another agent leave the device before this agent's cases are saved on it.
+  if (typeof offlineVault !== "undefined")
+    offlineVault
+      .claim(data.email, data.records.filter((r) => r.key.startsWith("case:")).map((r) => r.key.slice(5)))
+      .then(() => {
+        sealedCases.clear();
+        installTripReader().catch(() => {});
+        return syncAllCasesOffline();
+      })
+      .catch(() => {});
   if (db.config.gateway && typeof gatewayCall === "function") {
     const gwUrl = db.config.gateway;
     gatewayCall({ url: gwUrl }, { id: uid(), kind: "health", data: {} })
@@ -359,6 +367,7 @@ async function cloudAction(a, k) {
       await flushCloud();
       await request("/auth/v1/logout?scope=local", {}, session.access_token);
       session = null;
+      await offlineVault.wipe().catch(() => {});
       location.reload();
       return;
     case "editoffice": {
