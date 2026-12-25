@@ -85,6 +85,9 @@ async function startGate() {
     self === top &&
     location.hostname === "yuliabk.github.io" &&
     navigator.onLine &&
+    // The old address stays open on request, or while old cases wait to be taken as a file.
+    !/[?&]stay=1/.test(location.search) &&
+    !window.oldCasesWaiting &&
     !["#cloud", "#offline"].includes(location.hash) &&
     !get("bth-independent", false)
   ) {

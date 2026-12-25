@@ -3,7 +3,38 @@
 <head>
   <script>
     // TRAVEL HUB lives on yb-designs.com. "?stay=1" keeps this page, for files saved in this browser.
-    if (location.hostname === "yuliabk.github.io" && self === top && navigator.onLine && !/[?&]stay=1/.test(location.search))
+    // Old cases live only in this browser and cannot be read from another address. Whoever has some gets them as a file first.
+    const oldCases = (() => {
+      try {
+        return (JSON.parse(localStorage.getItem("bth-desk"))?.cases || []).filter((x) => x?.v && (x.v.clientName || x.v.bfName || x.v.fDestination));
+      } catch { return []; }
+    })();
+    const moving = location.hostname === "yuliabk.github.io" && self === top && navigator.onLine && !/[?&]stay=1/.test(location.search);
+    window.oldCasesWaiting = moving && oldCases.length > 0 && localStorage.getItem("bth-moved") !== "1";
+    if (window.oldCasesWaiting)
+      addEventListener("DOMContentLoaded", () => {
+        const list = (v) => (Array.isArray(v) ? v : []);
+        const file = { bth: 2, cases: oldCases.map((x) => ({ ...x, data: x.data || {}, lists: x.lists || {}, versions: list(x.versions), styles: list(x.styles), questions: list(x.questions) })) };
+        const box = document.createElement("dialog");
+        box.style.cssText = "display:block!important;max-width:460px;border:0;border-radius:16px;padding:24px;font:16px/1.6 Arial,sans-serif;color:#10213c;background:#fff";
+        const add = (tag, text) => Object.assign(box.appendChild(document.createElement(tag)), { textContent: text });
+        add("h2", "TRAVEL HUB עבר ל-yb-designs.com");
+        add("p", "בדפדפן הזה נמצאו תיקים ישנים: " + oldCases.length + ". הורידו אותם לקובץ. באתר החדש פתחו ״הגדרות״, לחצו ״שחזור״ ובחרו את הקובץ.");
+        add("p", "בקובץ יש פרטי לקוחות. מחקו אותו אחרי ההעברה.");
+        const save = add("button", "הורדת התיקים"), go = add("button", "מעבר לאתר החדש");
+        for (const el of [save, go]) el.style.cssText = "min-height:44px;padding:0 18px;margin-left:8px;border-radius:10px;border:1px solid #075e70;font:inherit;cursor:pointer";
+        save.style.background = "#075e70"; save.style.color = "#fff";
+        save.onclick = () => {
+          const url = URL.createObjectURL(new Blob([JSON.stringify(file)], { type: "application/json" }));
+          Object.assign(document.createElement("a"), { href: url, download: "travel-hub-cases.json" }).click();
+          setTimeout(() => URL.revokeObjectURL(url), 10000);
+          save.textContent = "הקובץ ירד. הורדה נוספת";
+        };
+        // Nothing is deleted here. The cases stay in this browser, and ?stay=1 still opens the old page.
+        go.onclick = () => { localStorage.setItem("bth-moved", "1"); location.replace("https://www.yb-designs.com/agent/travel-office?tool=settings"); };
+        document.body.append(box); box.showModal(); box.oncancel = (e) => e.preventDefault();
+      });
+    else if (moving)
       location.replace("https://www.yb-designs.com/agent/travel-office" + (/^#[a-z0-9_-]+$/i.test(location.hash) ? "?tool=" + location.hash.slice(1) : ""));
   </script>
   <meta name="referrer" content="no-referrer">
@@ -1465,5 +1496,5 @@
     setPage('diagnostician'); setMaTab('directory'); setInputMode('form'); setActiveTab('whatsapp');
     renderReadiness(); renderHistory(); recalcApp3(); buildIcsPaymentMsg();
   </script>
-<dialog id="pop"></dialog><script src="hub.js?v=550"></script><script src="tools.js?v=561"></script><script src="actions.js?v=570"></script><script src="cloud.js?v=580"></script><script src="language.js?v=550"></script><script src="live.js?v=570"></script><script src="results.js?v=570"></script><script src="picks.js?v=570"></script><script src="mcp.js?v=570"></script><script src="places.js?v=550"></script><script src="smart.js?v=550"></script><script src="vault.js?v=550"></script><script src="driving.js?v=561"></script><script src="navigation.js?v=561"></script><script src="journey.js?v=561"></script><script src="pack.js?v=580"></script><script src="scan.js?v=550"></script><script src="link.js?v=570"></script><script>startHub()</script></body>
+<dialog id="pop"></dialog><script src="hub.js?v=550"></script><script src="tools.js?v=561"></script><script src="actions.js?v=570"></script><script src="cloud.js?v=580"></script><script src="language.js?v=550"></script><script src="live.js?v=581"></script><script src="results.js?v=570"></script><script src="picks.js?v=570"></script><script src="mcp.js?v=570"></script><script src="places.js?v=550"></script><script src="smart.js?v=550"></script><script src="vault.js?v=550"></script><script src="driving.js?v=561"></script><script src="navigation.js?v=561"></script><script src="journey.js?v=561"></script><script src="pack.js?v=580"></script><script src="scan.js?v=550"></script><script src="link.js?v=570"></script><script>startHub()</script></body>
 </html>
